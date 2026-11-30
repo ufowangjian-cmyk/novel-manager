@@ -825,6 +825,15 @@ body.dark-mode .loading-overlay {
         margin-bottom: 18px;
     }
 
+    /* 移动端放开描述的 2 行钳制：手机上文字被截断不完整，
+       高度等高只在桌面端要求，这里恢复自然高度 */
+    .page-config .header .header-desc {
+        display: block;
+        -webkit-line-clamp: unset;
+        min-height: 0;
+        overflow: visible;
+    }
+
     .page-config .header h1 {
         font-size: 22px;
     }

@@ -501,6 +501,12 @@ body.dark-mode .modal-field textarea {
         /* 2026-11-30 移动端统一 14px 16px */
         padding: 14px 16px;
         margin-bottom: 18px;
+    }.page-tags .header .header-desc {
+        /* 移动端放开 2 行钳制：手机上文字要完整显示（与 config.css 同步） */
+        display: block;
+        -webkit-line-clamp: unset;
+        min-height: 0;
+        overflow: visible;
     }.page-tags .header h1 {
         font-size: 22px;
     }.card-header {
