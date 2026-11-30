@@ -26,6 +26,18 @@ body {
     margin: 0 auto;
 }
 
+/* 2026-11-30 主页/配置/标签三页头部等高（仅桌面端）：
+   以配置/标签页的自然高度（标题 51 + 间距 8 + 描述 42 + 间距 18 + 按钮行 34
+   ≈ 190px）为基准；主页内容少，靠 flex 垂直居中撑到同高。
+   详情页封面更高，本来就超过这个值，不受影响；手机端不参与，保持自然高度。 */
+@media (min-width: 769px) {
+    .page-home .header,
+    .page-config .header,
+    .page-tags .header {
+        min-height: 192px;
+    }
+}
+
 /* ============================================
    3. 头部样式
    ============================================ */
@@ -37,7 +49,9 @@ body {
     align-items: center;
     justify-content: space-between;
     color: white;
-    padding: 25px 30px;
+    /* 2026-11-30 全站头部内边距统一：桌面 18px 20px / 移动端 14px 16px
+       （详情页、配置页、标签页同步，原 25px 30px 偏大） */
+    padding: 18px 20px;
     border-radius: 15px;
     margin-bottom: 25px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
@@ -290,7 +304,10 @@ body {
     box-sizing: border-box;
     border-radius: 30px;
     font-size: 0.85em;
-    margin-top: 8px;
+    /* 2026-11-30 与配置/标签页的「标题 + 固定 2 行描述」节奏对齐：
+       桌面端胶囊离标题多留一行高度（原 8px）。窄屏 ≤768 由 .stats-row 的
+       margin-top:2px 覆盖，不受影响。 */
+    margin-top: 29px;
     border: 1px solid var(--opacity-white-30);
     font-family: 'Segoe UI', '微软雅黑', sans-serif;
 }
@@ -2437,7 +2454,7 @@ body.dark-mode .random-refresh-btn:disabled {
     }
 
     .random-card {
-        grid-template-columns: 84px minmax(0, 1fr);
+        grid-template-columns: 108px minmax(0, 1fr);
         /* 标签独立成整行（areas 第二段跨两列）：内容多时是标签+元数据把行高
            撑爆、封面下面留大块空白。移出来后右侧只剩标题+元数据，与封面接近。 */
         grid-template-areas:
@@ -2450,26 +2467,14 @@ body.dark-mode .random-refresh-btn:disabled {
     }
 
     .random-cover {
-        width: 84px;
-        /* 封面自适应拉伸：标签移到整行后，行高仍略高于封面时（元数据折多行），
-           让封面补齐剩余高度，不再在封面下方露一块底色。
-           img 本身就是 object-fit: cover，拉伸时裁剪填充不失真；
-           aspect-ratio 放开交给行高决定，min 保住 3:4 底线，max 160px
-           防止元数据特别多时封面变成细长条（此时剩余空白已很小）。 */
-        align-self: stretch;
-        aspect-ratio: auto;
-        min-height: 112px;
-        max-height: 160px;
+        /* 与占位封面统一为 3:4 定比（2026-11-29）：真封面不再随行高拉伸
+           （stretch 时最高 160px，约 1:1.9，比占位封细高）。
+           宽 108px 与桌面端一致，3:4 即 108×144。 */
+        width: 108px;
+        aspect-ratio: 3 / 4;
     }
 
-    /* 无图占位封（渐变 + 首字 + 占位底图）不参与拉伸：
-       拉伸是给真图裁剪填充用的，占位背景会被拉变形。
-       保持原始 3:4 落在行顶，代价只是无图书封面下方可能有一点空白。 */
-    .random-cover.random-cover-empty {
-        align-self: start;
-        aspect-ratio: 3 / 4;
-        max-height: none;
-    }
+    /* 占位封与真封面已统一为 3:4 定比，不再需要单独豁免拉伸规则。 */
 
     /* 桌面为 row-gap:0 补的 margin-top，移动端有 gap:12 就不再需要 */
     .random-intro-wrap,
@@ -3448,7 +3453,7 @@ body.dark-mode .novel-card-meta {
         flex-direction: row;
         flex-wrap: wrap;
         align-items: center;
-        padding: 15px 20px;
+        padding: 14px 16px;
         row-gap: 10px;
     }
 

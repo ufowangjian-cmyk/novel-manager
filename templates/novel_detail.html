@@ -68,9 +68,9 @@
                     <div class="meta-item">
                         {{ icon('globe', 'sm') }}
                         {% if link %}
+                        {# 可点样式走 .meta-site-link（无下划线，文字后带「>」），与作者链接统一 #}
                         <a href="{% if not link.startswith('http://') and not link.startswith('https://') %}https://{% endif %}{{ link }}"
-                            target="_blank" rel="noopener noreferrer"
-                            style="color: inherit; text-decoration: underline; text-underline-offset: 2px;">
+                            target="_blank" rel="noopener noreferrer" class="meta-site-link">
                             {{ site }}
                         </a>
                         {% else %}
@@ -78,19 +78,19 @@
                         {% endif %}
                     </div>
                     <div class="meta-item">{{ icon('pencil', 'sm') }} {{ "{:,}".format(word_count) }}字</div>
-
-                    {% if tags and tags != '无' %}
-                    <div class="meta-item meta-tags">
-                        <span class="meta-tags-label">{{ icon('tag', 'sm') }}</span>
-                        {# 标签必须包一层：直接作为 .meta-tags 的 flex 项时，
-                           换行会回到容器左边缘、绕过左侧图标，第二行看起来歪了 #}
-                        {# 标签分割与清洗：分隔符兼容半角/全角逗号与顿号；
-                           每段再 strip 掉首尾残留的标点，避免出现「#人妻、」这种 #}
-                        <span class="meta-tags-body">{% for tag in tags.replace('，', ',').replace('、', ',').split(',') %}{% set clean = tag.strip(' 、，,;；·') %}{% if clean %}<a href="/?tag={{ clean }}" class="tag-badge">#{{ clean }}</a>{% endif %}{% endfor %}</span>
-                        <button type="button" class="tags-toggle" hidden>展开全部</button>
-                    </div>
-                    {% endif %}
                 </div>
+
+                {% if tags and tags != '无' %}
+                {# 标签块独立于元数据容器（2026-11-30）：桌面端排在右列元数据下方，
+                   手机端通栏占满头部宽度。具体落位由 detail.css 的 grid areas 决定。 #}
+                <div class="meta-item meta-tags">
+                    <span class="meta-tags-label">{{ icon('tag', 'sm') }}</span>
+                    {# 标签分割与清洗：分隔符兼容半角/全角逗号与顿号；
+                       每段再 strip 掉首尾残留的标点，避免出现「#人妻、」这种 #}
+                    <span class="meta-tags-body">{% for tag in tags.replace('，', ',').replace('、', ',').split(',') %}{% set clean = tag.strip(' 、，,;；·') %}{% if clean %}<a href="/?tag={{ clean }}" class="tag-badge">#{{ clean }}</a>{% endif %}{% endfor %}</span>
+                    <button type="button" class="tags-toggle" hidden>展开全部</button>
+                </div>
+                {% endif %}
                 <div class="action-buttons">
                     {% if continue_line %}
                     <a href="{{ url_for('read_chapter', file_path=url_token, line_number=continue_line, list_page=back_page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}"

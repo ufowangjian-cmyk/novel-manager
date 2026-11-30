@@ -32,7 +32,7 @@
     /* 交互状态 */
     --detail-border-primary: #ccd8bc;
 }/* 详情页顶部标题 */.header-main h1 {
-    font-size: 2.4rem;
+    font-size: 1.9rem;
     font-weight: 900;
     margin: 0 0 10px 0;
     font-family: '思源宋体内置', 'Songti SC', 'SimSun', 'Microsoft YaHei', serif;
@@ -77,25 +77,34 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255, 255, 255, 0.2);
-    padding: 8px 18px;
-    border-radius: 30px;
+    /* 2026-11-30 取消胶囊底：白底圆板压过按钮的存在感，改为纯文字（图标+文字）
+       直接排在封面右侧标题下。白字压图的可读性由 .header 继承的 text-shadow 保证。 */
+    padding: 0;
+    background: none;
+    border: none;
     font-size: 0.95em;
-    backdrop-filter: blur(5px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
 }
-/* 详情页 meta 胶囊里的作者链接：继承胶囊文字颜色，用虚线下划线示意可点。
-   不套用列表页的 .author-link（那边是深色文字，放在玻璃拟态胶囊上看不清）。 */
+/* 可点击的元数据（作者 / 小说网站）：统一不加下划线，文字后跟「>」示意可点 */
+.meta-author-link::after,
+.meta-site-link::after {
+    content: ' >';
+    opacity: 0.75;
+    font-weight: 600;
+}
+/* 网站链接：压掉全局 a 的蓝色下划线，颜色跟随元数据白字（2026-11-30 补） */
+.meta-site-link {
+    color: inherit;
+    text-decoration: none;
+}
+/* 详情页 meta 里的作者链接：继承文字颜色，不再用虚线下划线 */
 .meta-author-link {
     color: inherit;
     text-decoration: none;
-    border-bottom: 1px dashed currentColor;
     opacity: 0.92;
     transition: opacity 0.2s;
 }
 .meta-author-link:hover {
     opacity: 1;
-    border-bottom-style: solid;
 }
 /* 马甲：略淡 + 小一号字，看得出从属关系 */
 .meta-author-link.author-alias-link {
@@ -381,7 +390,7 @@ body.dark-mode .chapters-more:hover {
 }@media (max-width: 768px) {.meta-info {
         gap: 8px;
     }.header-main h1 {
-        font-size: 1.5rem;
+        font-size: 1.25rem;
     }.detail-card {
         padding: 10px;
     }.chapter-item {
@@ -446,7 +455,7 @@ body.dark-mode .chapters-more:hover {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
-        padding: 7px 14px;
+        padding: 0;
         font-size: 0.85rem;
     }.meta-item svg {
         vertical-align: middle;
@@ -463,10 +472,10 @@ body.dark-mode .chapters-more:hover {
     }}/* 小屏手机优化 */@media (max-width: 480px) {.meta-info {
         gap: 6px 8px;
     }.meta-item {
-        padding: 6px 12px;
+        padding: 0;
         font-size: 0.82rem;
     }.meta-item.meta-tags {
-        padding: 6px 12px;
+        padding: 0;
     }.tag-badge {
         padding: 3px 8px;
     }}/* 浅色模式统计信息样式（默认） */.stats {
@@ -489,8 +498,7 @@ body.dark-mode .chapters-more:hover {
     color: var(--color-text-light);
     border-bottom-color: var(--color-green-dark-bg);
 }body.dark-mode .meta-item {
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid var(--color-green-dark-bg);
+    /* 胶囊已取消，只保留深色模式文字色 */
     color: var(--color-text-light);
 }body.dark-mode .tag-badge {
     background: var(--color-green-dark-bg);
@@ -952,13 +960,8 @@ body.dark-mode .similar-item:hover {
     gap: 5px;
 }
 
-/* 头图上的作者/日期/网站/字数：白字 + 20% 白底，在浅色照片上会整体糊掉。
-   阴影救不了底子太浅，这里把胶囊底压深一档，深浅照片都能托住白字。
-   标签块自己有浅底板，不参与。 */
-.meta-item:not(.meta-tags) {
-    background: rgba(28, 34, 22, 0.38);
-    border-color: rgba(255, 255, 255, 0.22);
-}
+/* 头图上的作者/日期/网站/字数已取消胶囊（2026-11-30），
+   原来给胶囊压深底色的规则随之移除。 */
 
 /* .header 为压在图上的白色标题设了较重的 text-shadow，标签是浅底上的深色文字，
    继承过来会糊成一团，这里整块摘掉 */
@@ -976,14 +979,27 @@ body.dark-mode .similar-item:hover {
 }
 
 @media (max-width: 768px) {
-    /* 移动端不再逐项包胶囊，整段只留一个浅底板保证压在图上可读 */
+    /* 移动端标签保留一块浅底板保证压在图上可读。
+       2026-11-30 改 flex：原来 display:block 会让「标签图标」独占一行、
+       标签从第二行开始；改回 flex 后图标和标签同行排列。 */
     .meta-item.meta-tags {
-        display: block;
-        padding: 9px 12px;
+        display: flex;
+        /* 必须 nowrap：wrap 会按标签体的原始总宽度（远超容器）把它整块折到
+           第二行，图标就孤零零留在第一行（2026-11-30 手机端实测踩坑）。
+           标签的换行交给 body 内部的 flex-wrap 处理。 */
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        padding: 7px 10px;
         background: rgba(255, 255, 255, 0.74);
         border: 1px solid rgba(255, 255, 255, 0.50);
         border-radius: 10px;
         line-height: 1.9;
+    }
+
+    /* 标签体基准归零：只占图标右侧的剩余宽度，内部自行换行 */
+    .meta-item.meta-tags .meta-tags-body {
+        flex: 1 1 0;
+        min-width: 0;
     }
 
     .meta-item.meta-tags .tag-badge {
@@ -1030,6 +1046,13 @@ body.dark-mode .similar-item:hover {
     align-items: flex-start;
 }
 
+/* 2026-11-30 头部四周留白改小，与本机版一致。
+   NAS 版详情页头部是 .header.hero（带轮播背景），基础内边距 25px 30px 偏大；
+   这里只覆盖详情页，不影响首页等共用 .header 的页面。 */
+.header.hero {
+    padding: 18px 20px;
+}
+
 .hero .header-main {
     flex: 1;
     min-width: 0;
@@ -1042,7 +1065,8 @@ body.dark-mode .similar-item:hover {
 }
 
 .hero-cover {
-    width: 96px;
+    /* 2026-11-30 标题缩小、元数据去胶囊后头部有富余，封面从 96px 放大到 128px */
+    width: 128px;
     aspect-ratio: 3 / 4;
     flex: none;
     border-radius: 8px;
@@ -1150,13 +1174,12 @@ body.dark-mode .detail-grid > .detail-card:first-child {
 @media (max-width: 768px) {
     .hero {
         gap: 12px;
-        padding: 18px 18px;
+        padding: 14px 16px;
     }
 
     .hero-cover {
-        /* 64px 在手机上像个图标，和右侧两行书名完全不成比例；
-           放到 96px（与桌面同尺寸），让封面有分量 */
-        width: 96px;
+        /* 与桌面同步放大（原 96px） */
+        width: 112px;
     }
 
     .hero .header-actions {
@@ -1184,7 +1207,7 @@ body.dark-mode .detail-grid > .detail-card:first-child {
 
 @media (max-width: 480px) {
     .hero-cover {
-        width: 84px;
+        width: 100px;
     }
 
     .detail-card {
@@ -1268,11 +1291,12 @@ body.dark-mode .detail-grid > .detail-card:first-child {
     }
 }
 
-/* ---- 详情页头部标签：参考 uaa 的小标签（小字号 / 4px 圆角 / # 前缀）
+/* ---- 详情页头部标签：参考 uaa 的小标签（小字号 / 圆角 / # 前缀）
    只作用于 .hero 内，首页表格和每日推荐卡的 .tag-badge 保持原样 ---- */
 .hero .tag-badge {
     padding: 1px 7px;
-    border-radius: 4px;
+    /* 2026-11-30 圆角加大：4px 太方，10px 更接近胶囊观感 */
+    border-radius: 10px;
     font-size: 0.72rem;
     line-height: 1.7;
     background: rgba(0, 0, 0, 0.34);
@@ -1423,6 +1447,14 @@ body.dark-mode .detail-grid > .detail-card:first-child {
         grid-template-columns: auto minmax(0, 1fr);
         column-gap: 14px;
         row-gap: 10px;
+        /* 2026-11-30：与桌面端同步，元数据改到封面右列、标题下面；
+           标签块通栏独占一行、压在封面下方（占满头部宽度） */
+        grid-template-areas:
+            "back back"
+            "cover title"
+            "cover meta"
+            "tags tags"
+            "actions actions";
     }
 
     /* 内容层：一律压在背景容器之上 */
@@ -1430,19 +1462,19 @@ body.dark-mode .detail-grid > .detail-card:first-child {
     .hero .hero-cover,
     .hero .header-main h1,
     .hero .meta-info,
+    .hero .meta-tags,
     .hero .action-buttons {
         position: relative;
         z-index: 1;
     }
 
     .hero .hero-backbar {
-        grid-column: 1 / -1;
+        grid-area: back;
     }
 
     .hero .hero-cover {
-        grid-column: 1;
-        grid-row: 2;
-        width: 96px;
+        grid-area: cover;
+        width: 112px;
     }
 
     /* 让 h1 / meta-info / action-buttons 直接参与外层 grid */
@@ -1451,26 +1483,30 @@ body.dark-mode .detail-grid > .detail-card:first-child {
     }
 
     .hero .header-main h1 {
-        grid-column: 2;
-        grid-row: 2;
+        grid-area: title;
         align-self: start;
-        font-size: 1.5rem;
+        font-size: 1.25rem;
     }
 
     .hero .meta-info {
-        grid-column: 1 / -1;
+        grid-area: meta;
         margin: 2px 0 0;
     }
 
     .hero .action-buttons {
-        grid-column: 1 / -1;
+        grid-area: actions;
         margin-top: 4px;
+    }
+
+    /* 标签块通栏（.hero 直接子元素），落在封面下方 */
+    .hero .meta-tags {
+        grid-area: tags;
     }
 }
 
 @media (max-width: 480px) {
     .hero .hero-cover {
-        width: 84px;
+        width: 100px;
     }
 }
 
@@ -1486,24 +1522,33 @@ body.dark-mode .detail-grid > .detail-card:first-child {
         grid-template-columns: auto minmax(0, 1fr);
         column-gap: 18px;
         row-gap: 10px;
+        /* 2026-11-30：元数据从通栏改到封面右列、标题下面（areas 显式排位）。
+           标签块已从模板的元数据容器挪出、成为 .hero 直接子元素：
+           桌面端仍在右列（元数据下方，封面继续跨行）。 */
+        grid-template-areas:
+            "back back"
+            "cover title"
+            "cover meta"
+            "cover tags"
+            "actions actions";
     }
 
     .hero .hero-backbar,
     .hero .hero-cover,
     .hero .header-main h1,
     .hero .meta-info,
+    .hero .meta-tags,
     .hero .action-buttons {
         position: relative;
         z-index: 1;
     }
 
     .hero .hero-backbar {
-        grid-column: 1 / -1;
+        grid-area: back;
     }
 
     .hero .hero-cover {
-        grid-column: 1;
-        grid-row: 2;
+        grid-area: cover;
     }
 
     .hero .header-main {
@@ -1511,24 +1556,23 @@ body.dark-mode .detail-grid > .detail-card:first-child {
     }
 
     .hero .header-main h1 {
-        grid-column: 2;
-        grid-row: 2;
-        align-self: center;
+        grid-area: title;
+        align-self: start;
         margin-bottom: 0;
     }
 
     .hero .meta-info {
-        grid-column: 1 / -1;
+        grid-area: meta;
         margin: 0;
     }
 
-    /* 标签独占一行并撑满，不跟在作者/日期胶囊后面挤成半行 */
+    /* 标签块（.hero 直接子元素）落在右列元数据下方 */
     .hero .meta-tags {
-        flex-basis: 100%;
+        grid-area: tags;
     }
 
     .hero .action-buttons {
-        grid-column: 1 / -1;
+        grid-area: actions;
         margin-top: 0;
     }
 }

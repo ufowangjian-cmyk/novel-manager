@@ -848,6 +848,41 @@ const RandomNovel = (function () {
         if (!body || !novel) return;
         body.innerHTML = buildRandomCardHTML(novel);
         currentWorkId = novel.work_id || '';
+        freezeAnimatedCover(body.querySelector('.random-cover'));
+    }
+
+    /* 封面动图冻结（2026-11-29）：GIF/动图 WEBP 封面会持续逐帧解码渲染，手机上卡顿。
+       规范规定 drawImage 画动图时只画第一帧——加载完后把 <img> 重绘到 canvas 上
+       并替换掉，动图就停在首帧，后续解码开销全部消失（下载量不变，但那是一次性的）。
+       静态图重绘结果完全一样，所以不区分动图/静图统一处理；失败则保留原 img 不影响显示。
+       只在手机视口（≤768px，与 CSS 移动端断点一致）冻结，电脑照常播放动图。 */
+    var MOBILE_FREEZE_QUERY = window.matchMedia('(max-width: 768px)');
+
+    function freezeAnimatedCover(coverBox) {
+        if (!MOBILE_FREEZE_QUERY.matches) return;
+        const img = coverBox && coverBox.querySelector('img');
+        if (!img || img.dataset.frozen) return;
+        img.dataset.frozen = '1';
+        const paint = function () {
+            try {
+                if (!img.naturalWidth || !img.naturalHeight) return;
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                canvas.getContext('2d').drawImage(img, 0, 0);
+                canvas.alt = img.alt;
+                canvas.setAttribute('role', 'img');
+                /* .random-cover img 的样式选择器只命中 img，canvas 需要自带同款外观 */
+                canvas.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+                img.replaceWith(canvas);
+            } catch (e) { /* 绘制失败（如图片还没解码完）就保留原 img */ }
+        };
+        if (img.complete && img.naturalWidth) {
+            paint();
+        } else {
+            img.addEventListener('load', paint, { once: true });
+            img.addEventListener('error', function () { img.dataset.frozen = ''; }, { once: true });
+        }
     }
 
     function swap() {
@@ -904,6 +939,9 @@ const RandomNovel = (function () {
         // 记住首屏那本的 work_id，这样第一次「换一本」就不会重复抽到它
         const card = section.querySelector('.random-card');
         if (card) currentWorkId = card.getAttribute('data-work-id') || '';
+
+        // 首屏是服务端渲染的，这里同样冻结封面动图（换一本走 render() 已覆盖）
+        if (card) freezeAnimatedCover(card.querySelector('.random-cover'));
 
         const btn = el('randomRefreshBtn');
         if (btn) btn.addEventListener('click', swap);

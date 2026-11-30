@@ -37,7 +37,8 @@
     background: var(--bg-card);
     /* 白色背景 */
     border-radius: 16px;
-    padding: 25px 30px;
+    /* 2026-11-30 全站头部内边距统一：桌面 18px 20px */
+    padding: 18px 20px;
     margin-bottom: 25px;
     box-shadow: var(--shadow-md);
     border: 1px solid var(--border-secondary);
@@ -77,6 +78,15 @@
     margin: 0 0 18px 0;
     padding: 0;
     font-size: 14px;
+    /* 2026-11-30 描述固定 2 行（超出省略、不足补高）：
+       管理员/普通用户两套文案长短不一，头部高度随文字浮动，
+       和标签页头部不一致。固定 2 行后两页头部恒等高。 */
+    line-height: 1.5;
+    min-height: 42px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     font-family: 'Segoe UI', '微软雅黑', sans-serif;
 }
 
@@ -809,9 +819,9 @@ body.dark-mode .loading-overlay {
         padding: 10px;
     }
 
-    /* 统一 header padding */
+    /* 统一 header padding（2026-11-30：移动端统一 14px 16px） */
     .page-config .header {
-        padding: 18px 20px;
+        padding: 14px 16px;
         margin-bottom: 18px;
     }
 
@@ -1634,7 +1644,8 @@ body.dark-mode .form-group .hlw-chip {
 
 @media (max-width: 480px) {
     .page-config {
-        padding: 8px;
+        /* 2026-11-30 全站页面外边距统一 10px（原 8px，与主页/详情页不一致） */
+        padding: 10px;
     }
     /* 头部不再二次压缩：@480 的 padding 14px 16px / h1 18px 已在上面的响应式块里定义，
        与标签管理页完全一致。这里原先又压成 12px 14px。 */
