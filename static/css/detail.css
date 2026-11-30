@@ -83,6 +83,9 @@
     background: none;
     border: none;
     font-size: 0.95em;
+    /* 2026-11-30 与本机版同步：加粗 + 加重阴影，白字小字压图更清晰 */
+    font-weight: 600;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 /* 可点击的元数据（作者 / 小说网站）：统一不加下划线，文字后跟「>」示意可点 */
 .meta-author-link::after,
@@ -1130,6 +1133,12 @@ body.dark-mode .similar-item:hover {
     padding: 20px 24px;
     margin-bottom: 0;
     border-top: 1px solid #DCE4CB;
+}
+
+/* 章节目录是页面最后一个卡片：底部多留白，避免最后一章紧贴视口底部不好点。
+   用 :has(.chapters-tree) 精准命中章节卡片，不影响简介/相似书等其它分区。 */
+.detail-card:has(.chapters-tree) {
+    padding-bottom: 80px;
 }
 
 .card-title {
