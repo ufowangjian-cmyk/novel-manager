@@ -54,13 +54,38 @@
             <div class="header-main">
                 <h1>{{ title }}</h1>
                 <div class="meta-info">
-                    <div class="meta-item">{{ icon('user', 'sm') }}
+                    <div class="meta-item meta-author">{{ icon('user', 'sm') }}
                         {%- if author_links -%}
+                        {%- set alias_list = author_links | selectattr('is_alias') | list -%}
                         {%- for link in author_links -%}
+                        {%- if not link.is_alias -%}
                         <a href="/?author={{ link.name|urlencode }}{% if search_text %}&search={{ search_text|urlencode }}{% endif %}{% if search_tag %}&tag={{ search_tag|urlencode }}{% endif %}{% if search_site %}&site={{ search_site|urlencode }}{% endif %}"
-                            class="meta-author-link{% if link.is_alias %} author-alias-link{% endif %}"
-                            {% if link.is_alias %}title="马甲（与 {{ author_main }} 是同一人）"{% endif %}>{{ link.name }}</a>
+                            class="meta-author-link"
+                            >{{ link.name }}</a>
+                        {%- endif -%}
                         {%- endfor -%}
+                        {%- if alias_list -%}
+                        {# 马甲气泡（2026-11-30）：桌面端马甲仍内联全显示；
+                           移动端收进「+N 马甲」按钮，点开原生 popover 气泡列出全部，
+                           每条仍是可点的筛选链接。与主页「+N 标签」同一套模式。 #}
+                        {%- for link in author_links -%}
+                        {%- if link.is_alias -%}
+                        <a href="/?author={{ link.name|urlencode }}{% if search_text %}&search={{ search_text|urlencode }}{% endif %}{% if search_tag %}&tag={{ search_tag|urlencode }}{% endif %}{% if search_site %}&site={{ search_site|urlencode }}{% endif %}"
+                            class="meta-author-link author-alias-link"
+                            title="马甲（与 {{ author_main }} 是同一人）">{{ link.name }}</a>
+                        {%- endif -%}
+                        {%- endfor -%}
+                        <button type="button" class="alias-pop-trigger"
+                            popovertarget="aliasPop" title="查看全部马甲"
+                            aria-label="查看全部 {{ alias_list|length }} 个马甲">{{ icon('users-2', 'sm') }}</button>
+                        <div popover id="aliasPop" class="tags-popover alias-pop">
+                            {%- for link in alias_list -%}
+                            <a href="/?author={{ link.name|urlencode }}{% if search_text %}&search={{ search_text|urlencode }}{% endif %}{% if search_tag %}&tag={{ search_tag|urlencode }}{% endif %}{% if search_site %}&site={{ search_site|urlencode }}{% endif %}"
+                                class="alias-pop-link"
+                                title="马甲（与 {{ author_main }} 是同一人）">{{ link.name }}</a>
+                            {%- endfor -%}
+                        </div>
+                        {%- endif -%}
                         {%- else -%}{{ author }}
                         {%- endif -%}
                     </div>
@@ -439,6 +464,22 @@
                 img.classList.add('loaded');
             }
         }, true);
+
+        // 马甲气泡（2026-11-30）：popover 默认贴视口左上角，打开时按触发按钮坐标
+        // 摆到按钮正下方（超宽时右缘贴边）。与主页「+N 标签」的定位同一套路。
+        (function () {
+            var pop = document.getElementById('aliasPop');
+            var btn = document.querySelector('.alias-pop-trigger');
+            if (!pop || !btn) return;
+            pop.addEventListener('toggle', function (ev) {
+                if (ev.newState !== 'open') return;
+                var r = btn.getBoundingClientRect();
+                var w = pop.offsetWidth || 200;
+                var left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+                pop.style.left = Math.round(left) + 'px';
+                pop.style.top = Math.round(r.bottom + 8) + 'px';
+            });
+        })();
 
     </script>
 {% endblock %}

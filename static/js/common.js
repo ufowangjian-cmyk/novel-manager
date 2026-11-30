@@ -3,7 +3,7 @@
 
 // ===== 图标（Lucide sprite）=====
 // 与 templates/_icons.html 的 Jinja 宏保持一致的输出结构。
-// 用法：icon('search')            -> <svg class="ic" ...><use href="/static/icons.svg#ic-search"></use></svg>
+// 用法：icon('search')            -> <svg class="ic" ...><use href="/static/icons.svg?v=20261130#ic-search"></use></svg>
 //      icon('trash-2', 'lg')     -> 20px
 //      icon('x', 'sm', 'ic--danger')
 // 注意：图标清单见 /static/icons.svg（由 _sprite_build.py 生成）
@@ -11,7 +11,7 @@ function icon(name, size, cls) {
     const sizeCls = size ? ' ic--' + size : '';
     const extra = cls ? ' ' + cls : '';
     return '<svg class="ic' + sizeCls + extra + '" aria-hidden="true">' +
-           '<use href="/static/icons.svg#ic-' + name + '"></use></svg>';
+           '<use href="/static/icons.svg?v=20261130#ic-' + name + '"></use></svg>';
 }
 window.icon = icon;
 

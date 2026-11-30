@@ -656,13 +656,31 @@
                     <td>
                         {# 主名与马甲都是可点的作者；点任意一个都列出这个人的全部书。
                            用 flex + gap 分词，不再插「·」——列窄时那个点会掉到下一行行首，
-                           看着像屏幕上的脏点。 #}
+                           看着像屏幕上的脏点。
+                           2026-11-30：马甲不再内联挤在列宽里截断（只露半个名字），
+                           改为「主名 + ＋N 气泡按钮」——点开原生 popover 列出全部马甲，
+                           每条仍是可点的筛选链接。与详情页移动端马甲气泡同一套模式。 #}
+                        {% set alias_list = novel.author_links | selectattr('is_alias') | list %}
                         <div class="author-links" title="作者：{{ novel.author_full }}">
                         {% for link in novel.author_links %}
+                        {% if not link.is_alias %}
                         <a href="?author={{ link.name|urlencode }}{% if search_text %}&search={{ search_text|urlencode }}{% endif %}{% if search_tag %}&tag={{ search_tag|urlencode }}{% endif %}{% if search_site %}&site={{ search_site|urlencode }}{% endif %}"
-                            class="author-link{% if link.is_alias %} author-alias-link{% endif %}" {% if link.is_alias
-                            %}title="马甲（与 {{ novel.author_main }} 是同一人）" {% endif %}>{{ link.name }}</a>
+                            class="author-link">{{ link.name }}</a>
+                        {% endif %}
                         {% endfor %}
+                        {% if alias_list %}
+                        <button type="button" class="alias-pop-trigger"
+                            popovertarget="aliaspop-{{ novel.work_id }}"
+                            title="查看全部 {{ alias_list|length }} 个马甲"
+                            aria-label="查看 {{ novel.author_main }} 的 {{ alias_list|length }} 个马甲">{{ icon('users-2', 'sm') }}</button>
+                        <div popover id="aliaspop-{{ novel.work_id }}" class="tags-popover alias-pop">
+                            {% for link in alias_list %}
+                            <a href="?author={{ link.name|urlencode }}{% if search_text %}&search={{ search_text|urlencode }}{% endif %}{% if search_tag %}&tag={{ search_tag|urlencode }}{% endif %}{% if search_site %}&site={{ search_site|urlencode }}{% endif %}"
+                                class="alias-pop-link"
+                                title="马甲（与 {{ novel.author_main }} 是同一人）">{{ link.name }}</a>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
                         </div>
                     </td>
                     <td>
@@ -1088,6 +1106,25 @@ main.js 顶层的 GROUP_META 在脚本加载时就会调用 icon()，
                 window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
             });
         })();
+
+        // 作者马甲气泡（2026-11-30）：popover 默认贴视口左上角，打开时按
+        // 触发按钮（popovertarget 指回它的那个按钮）坐标摆位——气泡在按钮
+        // 正下方，超出视口右缘贴边，底部放不下则改弹到按钮上方。
+        // toggle 事件不冒泡，用捕获监听统一接住所有行的气泡，不用逐行绑。
+        document.addEventListener('toggle', function (ev) {
+            const pop = ev.target;
+            if (ev.newState !== 'open' || !(pop.id || '').startsWith('aliaspop-')) return;
+            const btn = document.querySelector(`[popovertarget="${pop.id}"]`);
+            if (!btn) return;
+            const r = btn.getBoundingClientRect();
+            const w = pop.offsetWidth || 200;
+            const h = pop.offsetHeight || 120;
+            let left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+            let top = r.bottom + 6;
+            if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 6);
+            pop.style.left = Math.round(left) + 'px';
+            pop.style.top = Math.round(top) + 'px';
+        }, true);
     });
 </script>
 {% endblock %}
