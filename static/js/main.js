@@ -1033,7 +1033,6 @@ const RecentReads = (function () {
                 </div>
             </a>
             <div class="recent-card-actions">
-                <a href="${escapeHtml(rec.restart_url)}" class="recent-restart-btn" title="从头开始读">${icon('rotate-ccw', 'sm')}</a>
                 <button type="button" class="recent-delete-btn" onclick="deleteSingleRecord(this)" data-work-id="${escapeHtml(rec.work_id)}" data-file-path="${escapeHtml(rec.file_path)}" title="删除这条记录" aria-label="删除这条记录">${icon('x', 'sm')}</button>
             </div>
         </div>`;
@@ -1395,8 +1394,8 @@ function deleteSingleRecord(btn) {
     if (!workId && !filePath) return;
 
     const wrapper = btn.closest('.recent-card-wrapper');
-    const title = wrapper ? (wrapper.dataset.title || '这条记录') : '这条记录';
-    if (!confirm(`删除《${title}》的阅读记录？`)) return;
+
+    // 2026-12-01 单条删除不再弹窗确认（点错成本极低，全量清空才需要确认）
 
     const originalText = btn.textContent;
     btn.innerHTML = icon('loader', 'sm');

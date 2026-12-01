@@ -43,10 +43,8 @@
     </a>
 
     <div class="recent-card-actions">
-        {# url_for 自身会处理 path 参数的编码，不要再用 |urlencode，否则二次编码。
-           这里只放图标：按钮是 24x24 圆形，带文字会被裁掉（与 main.js 客户端模板保持一致）。 #}
-        <a href="{{ url_for('read_chapter', file_path=novel_url_token(record.file_path, record.work_id), line_number=1) }}"
-           class="recent-restart-btn" title="从头开始读" aria-label="从头开始读">{{ icon('rotate-ccw', 'sm') }}</a>
+        {# 2026-12-01 移除「从头开始读」按钮：从未用过且易误触，从头阅读走详情页。
+           与 main.js 客户端模板保持一致。 #}
         <button type="button" class="recent-delete-btn" onclick="deleteSingleRecord(this)"
                 data-work-id="{{ record.work_id }}" data-file-path="{{ record.file_path }}"
                 title="删除这条记录" aria-label="删除这条记录">{{ icon('x', 'sm') }}</button>
