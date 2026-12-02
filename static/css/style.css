@@ -2234,7 +2234,8 @@ body.dark-mode .random-refresh-btn:disabled {
        行间不用 row-gap（靠 title/meta 自身的 margin），与旧版观感一致；
        简介和按钮横跨整行，落在封面下方。 */
     display: grid;
-    grid-template-columns: 108px minmax(0, 1fr);
+    /* 2026-12-02 封面改为高度固定(144px)宽度随图片比例，列宽用 auto 跟随封面 */
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
         "cover title" "cover meta" "cover tags"
         "intro intro"
@@ -2389,8 +2390,11 @@ body.dark-mode .random-refresh-btn:disabled {
    这个元素必须始终渲染 —— 它是 grid 的第一列。 */
 .random-cover {
     grid-area: cover;
-    width: 108px;
-    aspect-ratio: 3 / 4;
+    /* 2026-12-02 与详情页一致：高度固定(原 108px 宽 3:4 对应 144px)、宽度随图片比例
+       （--cover-aspect 由 img onload 写入，夹在 0.62~1.35），默认仍 3/4（即 108px 宽） */
+    height: 144px;
+    aspect-ratio: var(--cover-aspect, 3 / 4);
+    width: auto;
     border-radius: 8px;
     overflow: hidden;
     background: var(--color-bg-tertiary);
@@ -2457,7 +2461,8 @@ body.dark-mode .random-refresh-btn:disabled {
     }
 
     .random-card {
-        grid-template-columns: 108px minmax(0, 1fr);
+        /* 2026-12-02 封面高度固定宽度随比例，列宽 auto 跟随（与桌面同步） */
+        grid-template-columns: auto minmax(0, 1fr);
         /* 标签独立成整行（areas 第二段跨两列）：内容多时是标签+元数据把行高
            撑爆、封面下面留大块空白。移出来后右侧只剩标题+元数据，与封面接近。 */
         grid-template-areas:
@@ -2470,11 +2475,22 @@ body.dark-mode .random-refresh-btn:disabled {
     }
 
     .random-cover {
-        /* 与占位封面统一为 3:4 定比（2026-11-29）：真封面不再随行高拉伸
-           （stretch 时最高 160px，约 1:1.9，比占位封细高）。
-           宽 108px 与桌面端一致，3:4 即 108×144。 */
-        width: 108px;
-        aspect-ratio: 3 / 4;
+        /* 2026-12-02 同步改为高度固定（144px 与桌面一致），宽度随图片比例 */
+        height: 144px;
+        width: auto;
+    }
+
+    /* 2026-12-02 横图封面（宽>高，JS onload 加 .cover-wide）：
+       卡片改单列堆叠，封面独占一行，标题/元数据不再被挤窄 */
+    .random-card.cover-wide {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "cover"
+            "title"
+            "meta"
+            "tags"
+            "intro"
+            "actions";
     }
 
     /* 占位封与真封面已统一为 3:4 定比，不再需要单独豁免拉伸规则。 */

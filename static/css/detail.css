@@ -1272,7 +1272,9 @@ body.dark-mode .detail-grid > .detail-card:first-child {
 
 @media (max-width: 480px) {
     .hero-cover {
-        width: 100px;
+        /* 2026-12-02 同步自适应：高度固定（原 100px 宽 3:4 对应约 133px），宽度随比例 */
+        height: 133px;
+        width: auto;
     }
 
     .detail-card {
@@ -1533,13 +1535,32 @@ body.dark-mode .detail-grid > .detail-card:first-child {
         z-index: 1;
     }
 
+    /* 2026-12-02 横图封面（宽>高，JS onload 加 .cover-wide）：
+       改单列堆叠，封面独占一行，标题/元数据整宽铺在下面，不再被挤窄 */
+    .hero.cover-wide {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "back"
+            "cover"
+            "title"
+            "meta"
+            "tags"
+            "actions";
+    }
+
+    .hero.cover-wide .hero-cover {
+        justify-self: start;
+    }
+
     .hero .hero-backbar {
         grid-area: back;
     }
 
     .hero .hero-cover {
         grid-area: cover;
-        width: 112px;
+        /* 2026-12-02 高度固定（原 112px 宽 3:4 对应约 149px），宽度随图片比例 */
+        height: 149px;
+        width: auto;
     }
 
     /* 让 h1 / meta-info / action-buttons 直接参与外层 grid */
@@ -1571,7 +1592,8 @@ body.dark-mode .detail-grid > .detail-card:first-child {
 
 @media (max-width: 480px) {
     .hero .hero-cover {
-        width: 100px;
+        height: 133px;
+        width: auto;
     }
 }
 
