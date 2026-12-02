@@ -196,6 +196,12 @@ publish_date/link/intro/preview/has_images/image_folder`）整体存 JSON，不�
 - **作者 / 标签故意不建索引**：程序从不按作者查库——所有筛选都在内存的 `novel_data`
   上做，建索引只会拖慢写入。将来真要把筛选下推到 SQL，再加也不迟。
 - `journal_mode=delete`、`mmap_size=0` 均已确认生效（本次不切 WAL）。
+- **WAL 是刻意决策，不是遗留问题（2026-12-02 复查确认）**：这个库的写入只发生在
+  扫描结束的 save_cache（阅读记录走 JSON 文件不进库），没有并发写场景，WAL 的
+  读写并发收益≈0；反而引入 -wal/-shm 文件和 checkpoint，违背「NAS 内存紧」约束。
+  唯一可能有意义的变体是相似索引挪进扫描子进程构建——但实测全库构建仅约 70ms
+  （见 novel_manager.py \_build_similar_index docstring），同样不值得。**别再把这两条
+  当优化候选提出来。**
 
 ---
 
