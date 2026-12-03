@@ -1039,6 +1039,17 @@ body.dark-mode .similar-item:hover {
     color: #4F5D45;
 }
 
+/* 作者/日期/网站/字数的图标与标签图标同色（2026-12-03）。
+   只改 svg 颜色，文字仍走 .meta-item 原色，压在头图上的白字不受影响。 */
+.meta-item > svg {
+    color: #4F5D45;
+}
+/* 深色模式统一：标签图标原本写死深绿，压在深底上几乎看不见 */
+body.dark-mode .meta-item > svg,
+body.dark-mode .meta-item.meta-tags .meta-tags-label {
+    color: var(--color-text-light);
+}
+
 @media (max-width: 768px) {
     /* 移动端标签保留一块浅底板保证压在图上可读。
        2026-11-30 改 flex：原来 display:block 会让「标签图标」独占一行、
