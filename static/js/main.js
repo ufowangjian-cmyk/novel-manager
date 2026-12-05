@@ -815,16 +815,18 @@ const RandomNovel = (function () {
 
         // 封面：有图显示图，没有则用书名首字占位。元素必须始终存在，
         // 否则 grid 会把右栏内容挤进 108px 的封面列。
+        // 2026-12-05 封面改成链接：点图与点标题同样进详情页（服务端 _random_card.html 同步）。
         const initial = escapeHtml((n.title || '书').slice(0, 1));
+        const detailHref = escapeHtml(n.detail_url);
         const cover = n.cover_url
-            ? `<div class="random-cover" data-initial="${initial}">
+            ? `<a href="${detailHref}" class="random-cover" data-initial="${initial}" title="${escapeHtml(n.title)}">
                    <img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer"
                         onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
                         onerror="this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;">
-               </div>`
-            : `<div class="random-cover random-cover-empty" data-initial="${initial}">
+               </a>`
+            : `<a href="${detailHref}" class="random-cover random-cover-empty" data-initial="${initial}" title="${escapeHtml(n.title)}">
                    <span class="random-cover-initial">${initial}</span>
-               </div>`;
+               </a>`;
 
         return `
         <div class="random-card" data-work-id="${escapeHtml(n.work_id)}">

@@ -19,8 +19,10 @@
 #}
 <div class="random-card" data-work-id="{{ novel.work_id }}">
 
-    <div class="random-cover{% if not novel.cover_url %} random-cover-empty{% endif %}"
-         data-initial="{{ (novel.title or '书')[:1] }}">
+    {# 封面即入口：点图与点标题同样进详情页（2026-12-05）。用 <a> 保证语义与可新标签打开 #}
+    <a href="{{ detail_url_with_state(novel_url_token(novel.file_path, novel.work_id)) }}"
+       class="random-cover{% if not novel.cover_url %} random-cover-empty{% endif %}"
+       data-initial="{{ (novel.title or '书')[:1] }}" title="{{ novel.title }}">
         {% if novel.cover_url %}
         <img src="{{ novel.cover_url }}" alt="{{ novel.title }} 封面" loading="lazy" referrerpolicy="no-referrer"
              onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
@@ -28,7 +30,7 @@
         {% else %}
         <span class="random-cover-initial">{{ (novel.title or '书')[:1] }}</span>
         {% endif %}
-    </div>
+    </a>
 
     <div class="random-card-main">
         <h4 class="random-title">

@@ -238,6 +238,11 @@ body:has(.reader-container) {
 .reader-container {
   max-width: 1200px;
   margin: 0 auto;
+  /* 2026-12-05 修沉浸模式底部接缝：底栏 is-hidden 时 translateY(100%) 会
+     渲染到容器底边之外 68px，被算进滚动范围，滑到底就露出容器外的 body
+     区域（噪点相位对不上，形成一条横向接缝）。clip 不裁 fixed 子元素
+     （顶栏/目录抽屉/跳顶底按钮），只挡住这个溢出，多余滚动随之消失。 */
+  overflow: clip;
   background-color: var(--reader-bg-primary);
   /* 程序化纸张质感：内联 SVG feTurbulence 生成灰度噪点，零请求、随容器平铺。
      放在这个共同父容器上，正文与文末（相似书籍/返回列表）都能覆盖，
