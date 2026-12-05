@@ -1734,3 +1734,16 @@ body.dark-mode .detail-grid > .detail-card:first-child {
         vertical-align: middle;
     }
 }
+
+/* ===== 简介/预览四周留白（2026-12-05）=====
+   原先覆盖规则把 .intro-content 的 padding 清成 0，文字贴着卡片边，
+   桌面/手机都没有呼吸感。这里补回：桌面大留白、手机小留白。
+   背景仍保持透明（只是留白，不改「排在白纸上」的观感）。 */
+.intro-content {
+    padding: 24px 26px;
+}
+@media (max-width: 768px) {
+    .intro-content {
+        padding: 14px 16px;
+    }
+}
