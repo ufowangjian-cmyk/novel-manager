@@ -1135,7 +1135,9 @@ body.dark-mode .similar-item:hover {
     flex: none;
     border-radius: 8px;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.12);
+    /* 加载中：居中加载动图（真封面加载完会盖住它） */
+    background: url('/static/images/cover-loading.gif') center / 30% no-repeat,
+                rgba(255, 255, 255, 0.12);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
     display: flex;
     align-items: center;

@@ -47,7 +47,7 @@
                 {% if cover_url %}
                 <img src="{{ cover_url }}" alt="{{ title }} 封面" loading="lazy" referrerpolicy="no-referrer"
                     onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var h=p.closest('.hero');if(h)h.classList.add('cover-wide');}}"
-                    onerror="var p=this.parentElement;if(!p.dataset.fb){p.dataset.fb=1;p.classList.add('hero-cover-empty');this.remove();}">
+                    onerror="var p=this.parentElement;if(!p.dataset.fb){p.dataset.fb=1;p.classList.add('hero-cover-empty');p.innerHTML='';p.textContent=p.dataset.initial;}">
                 {% else %}
                 <span class="hero-cover-initial">{{ cover_initial }}</span>
                 {% endif %}

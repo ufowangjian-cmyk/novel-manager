@@ -820,7 +820,7 @@ const RandomNovel = (function () {
             ? `<div class="random-cover" data-initial="${initial}">
                    <img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer"
                         onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
-                        onerror="this.parentElement.classList.add('random-cover-empty');this.remove();">
+                        onerror="this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;">
                </div>`
             : `<div class="random-cover random-cover-empty" data-initial="${initial}">
                    <span class="random-cover-initial">${initial}</span>
