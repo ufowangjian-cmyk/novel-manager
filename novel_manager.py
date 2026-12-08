@@ -4475,6 +4475,16 @@ def load_cache():
         # 书单变了，短链索引跟着重建（URL token ↔ 文件路径）
         _rebuild_novel_token_index()
         print(f"✅ 从缓存加载了 {len(novel_data)} 本小说")
+        # 孤儿封面清理（2026-12-08）：与缓存加载连动 —— 启动、扫描后 reload、
+        # revision 变化 reload 都会走到这里。库中已无对应外链 URL 的封面文件
+        # 一律删除（书被删、封面链接被改/移除都会产生孤儿）。轻量操作：
+        # 700 个 stat + 一次目录遍历。
+        try:
+            removed = cover_cache_cleanup()
+            if removed:
+                print(f"🧹 清理过期封面缓存 {removed} 个")
+        except Exception as e:
+            print(f"⚠️ 封面缓存清理失败：{e}")
         return True
 
     except Exception as e:
@@ -5451,6 +5461,27 @@ def _cover_preheat_worker():
     finally:
         state['running'] = False
         state['finished_at'] = time.time()
+
+
+def cover_cache_cleanup():
+    """删除孤儿封面缓存：covers/ 目录里已无对应库内外链 URL 的文件。
+
+    与 load_cache 连动调用（启动 / 扫描后 reload / revision reload）。
+    注意必须在 novel_data 装载完成后调用（_cover_url_map 依赖它）。
+    """
+    if not os.path.isdir(COVER_CACHE_DIR):
+        return 0
+    valid = _cover_url_map()
+    removed = 0
+    for name in os.listdir(COVER_CACHE_DIR):
+        if not re.fullmatch(r'[0-9a-f]{16}', name) or name in valid:
+            continue
+        try:
+            os.remove(os.path.join(COVER_CACHE_DIR, name))
+            removed += 1
+        except OSError as e:
+            logger.warning(f"封面缓存删除失败 {name}: {e}")
+    return removed
 
 
 @app.route('/api/cover/<token>')
