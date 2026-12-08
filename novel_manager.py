@@ -2542,19 +2542,25 @@ def pick_cover_initial(title, fallback='书'):
     return fallback
 
 
-# 手动封面目录（2026-12-08）：data/covers_manual/ 下放与 TXT 同名的图片，
-# 优先级高于一切自动判断（配图目录/外链/简介首图）。纯文件名约定，TXT 零改动。
-MANUAL_COVER_DIR = os.path.join(DATA_DIR, 'covers_manual')
+# 手动封面目录（2026-12-08）：小说目录下的 covers/ 子文件夹，放与 TXT 同名的
+# 图片即自动成为该书封面，优先级最高。跟着书库走（可备份/随书迁移），SMB 直接
+# 丢图，用户可完全自管 —— 取代了原先 data/covers_manual 的方案。
 _MANUAL_COVER_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
 
 
+def _novel_covers_dir():
+    """小说目录下的 covers/ 文件夹（NOVEL_DIR 可被配置修改，动态拼）"""
+    return os.path.join(NOVEL_DIR, 'covers')
+
+
 def _find_manual_cover(filename):
-    """在 covers_manual/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空"""
+    """在 covers/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空"""
     if not filename:
         return ''
     stem = os.path.splitext(filename)[0]
+    covers_dir = _novel_covers_dir()
     try:
-        for f in os.listdir(MANUAL_COVER_DIR):
+        for f in os.listdir(covers_dir):
             fstem, ext = os.path.splitext(f)
             if fstem == stem and ext.lower() in _MANUAL_COVER_EXTS:
                 return f
@@ -2570,10 +2576,10 @@ def find_cover_url(novel):
 
     filename = novel.get('filename') or os.path.basename(str(novel.get('file_path') or ''))
 
-    # ① 手动封面（2026-12-08）：covers_manual/ 下与 TXT 同名的图片，优先级最高
+    # ① 手动封面（2026-12-08）：小说目录 covers/ 下与 TXT 同名的图片，优先级最高
     manual = _find_manual_cover(filename)
     if manual:
-        return '/api/cover_manual/' + urllib.parse.quote(manual)
+        return '/api/novel_cover/' + urllib.parse.quote(manual)
 
     # ② 配图目录首图
     folder = get_image_folder_for_novel(filename) if filename else None
@@ -5561,13 +5567,13 @@ def cover_proxy_config_api():
                     'message': '已保存' if ok else '保存失败，请重试'})
 
 
-@app.route('/api/cover_manual/<path:name>')
-def serve_manual_cover(name):
-    """手动封面图片服务：只放行「书名 stem + 已知图片扩展名」，杜绝路径穿越"""
+@app.route('/api/novel_cover/<path:name>')
+def serve_novel_cover(name):
+    """小说目录 covers/ 下的手动封面：只放行「书名 stem + 已知图片扩展名」"""
     stem, ext = os.path.splitext(name)
     if (not stem) or ext.lower() not in _MANUAL_COVER_EXTS:
         return '', 404
-    return send_from_directory(MANUAL_COVER_DIR, stem + ext,
+    return send_from_directory(_novel_covers_dir(), stem + ext,
                                conditional=True, max_age=604800)
 
 
