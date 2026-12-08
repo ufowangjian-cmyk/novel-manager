@@ -1153,17 +1153,13 @@ body.dark-mode .similar-item:hover {
 
 .hero-cover-empty {
     background:
-        url('/static/images/cover-loading.gif') center / 30% no-repeat,
+        url('/static/images/cover-placeholder.webp') center / cover no-repeat,
         linear-gradient(150deg, var(--color-primary-light, #A2BC75), var(--color-green-deepest));
     color: #fff;
     font-size: 2.2rem;
     font-weight: 700;
     line-height: 1;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-}
-
-.hero-cover-empty .hero-cover-initial {
-    display: none;
 }
 
 .hero-cover-initial {
