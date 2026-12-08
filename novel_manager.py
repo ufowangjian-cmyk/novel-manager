@@ -17,6 +17,7 @@ import subprocess
 import gc
 import ctypes
 import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta
 from functools import wraps
 from collections import OrderedDict
@@ -1291,6 +1292,8 @@ ADMIN_EXACT_PATHS = {
     '/api/start_scan',
     '/api/force_cleanup',
     '/api/emoji/image-mapping/save',
+    '/api/cover_proxy/config',
+    '/api/cover/preheat',
 }
 ADMIN_PATH_PREFIXES = ('/admin/', '/api/tag/', '/api/users/')
 
@@ -4251,11 +4254,14 @@ def parse_novel_details(file_path, prefetched=None):
     return result
 
 #==================== 简介提取函数 =====================
-# txt 结构：简介 = 「文件头元数据结束 → 第一个章节标题」之间那一段。
-# 刻意保持简单：只认标签，不按 URL 形态猜内容，也不看行出现在哪里。
-#   1. 带标签的行（书名/作者/封面：/配图：…）一律算元数据，不进简介；
-#   2. 简介段里剩下的裸链接、外链图、[img:…] 原样保留，由前端渲染。
-# 同一行内容不会因为写在「简介」前或后而改变结果（2026-12-03）。
+# 这些 txt 的结构很简单，简介就是「元数据结束 → 第一个章节标题」之间那一段。
+# 所以这里不做任何"这是不是配图小标题"的猜测，只做三件事：
+#   1. 定位简介段的起止
+#   2. 认出其中的图片行（外链图片 / 本地图片 / [img:…] 表情），原样保留，
+#      由前端 convertImageLinks() 渲染成 <img>
+#   3. 其余行原样当文字保留
+# 这样「作者配图」「摄影师配图」或任何别的写法，都只是简介里的一行普通文字，
+# 不需要维护任何关键字表。
 def extract_intro_clean(lines):
     def _clean(s):
         return s.strip(' \t\r\n\u3000\u200b\ufeff')
@@ -4275,8 +4281,10 @@ def extract_intro_clean(lines):
         '转发：', '转发:', '独发于', '转发于',
         '分类：', '分类:', '状态：', '状态:', '字数：', '字数:',
         '更新时间', '更新：', '更新:',
-        # 封面/配图行算元数据：只认「封面：/配图：」这类标签，不猜 URL 内容。
-        # 这样简介里的裸链接、多张外链图仍会原样保留，交给前端渲染。
+        # 封面/配图行必须算元数据：它们是「文件头信息」而不是简介内容。
+        # 漏了它，封面行会在起点定位里被当成第一条普通行 → start 落在这行，
+        # 简介段从它开始，随后 「2019-02-21首发于：…」「简介：…」都被当元数据
+        # 丢掉，页面上就只剩一张封面图、简介全没了（2026-11-21 修）。
         '封面：', '封面:', '封面图：', '封面图:', '配图：', '配图:',
         '插图：', '插图:', '图片：', '图片:',
     ]
@@ -4291,9 +4299,9 @@ def extract_intro_clean(lines):
         # [img:…] 表情 / 图片标记
         if _IMG_MARK_RE.search(t):
             return True
-        # 外链图片：裸 URL，或带「封面：/配图：」等图片标签的写法。
-        # 标签前缀只允许图片类，避免「链接：https://…」被误认成图片。
-        # 收集阶段会先过 is_meta_line，带标签的行到不了这里（这里是给裸 URL 兜底）。
+        # 外链图片：「封面：https://…」「封面https://…」等带标签写法。
+        # 注意只允许「封面/配图/插图/图片/封面图」这类图片标签做前缀——
+        # 否则「链接：https://…」「作者博客：https://…」也会被当成图片行。
         m = re.match(r'^(?:封面图|封面|配图|插图|图片)?\s*[：:]?\s*(https?://\S+)$', t)
         if m:
             return True
@@ -4304,10 +4312,10 @@ def extract_intro_clean(lines):
         return False
 
     def is_meta_line(t):
-        """元数据行：书名/作者/封面/配图等带标签的行、纯日期、日期+发表动词
+        """元数据行：书名/作者/链接等前缀、纯日期、日期+发表动词
 
-        封面/配图这类带标签的图片行走这里被丢掉；简介里不带标签的裸链接、
-        外链图、[img:…] 走 is_image_line 原样保留，交给前端渲染。
+        注意**不包含图片行**——在这个文件结构里，图片属于简介内容，
+        要原样保留给前端渲染，不能当元数据丢掉。
         """
         t = _clean(t)
         if not t:
@@ -4383,18 +4391,17 @@ def extract_intro_clean(lines):
                 collected.append('')
             continue
 
-        # 元数据行先判：带「封面：/配图：」标签的行无论在哪都不进简介
-        # （顺序不能反：图片行判定会连带标签的封面一起收进去）
-        if is_meta_line(t):
-            continue
-
-        # 图片行后判：裸链接 / 外链图 / [img:…] 原样保留，交给前端渲染
+        # 图片行：原样保留，交给前端渲染
         if is_image_line(t):
             collected.append(t)
             continue
 
         # 纯符号分隔行
         if re.match(r'^[\d\s\-/\.=_*#~·—○●◎＊※◇♦♢★☆♡♥✿❀]{3,}$', t):
+            continue
+
+        # 其他元数据行（书名/作者/链接等）不属于简介
+        if is_meta_line(t):
             continue
 
         total_chars += len(t)
@@ -5236,6 +5243,283 @@ def scheduled_scan_loop():
             logger.error(f"定时扫描循环出错: {e}")
             time.sleep(60)
 
+# ==================== 外链封面代理缓存 ====================
+# 外链封面（sis001 / uameta 等）在手机等无代理设备上打不开，也无法带论坛登录态。
+# 方案（2026-12-08 定稿）：前端封面统一走 /api/cover/<token>；
+#   命中 data/covers/ 磁盘缓存直接回图；未命中服务器带 UA/Referer/cookie 去抓，
+#   直连失败自动换代理（配置的 Clash）重试，抓到后落盘永久使用。
+# token = sha256(secret_key + url)[:16]，URL 必须在库内登记过 → 防开放代理滥用。
+COVER_PROXY_CONFIG_FILE = os.path.join(DATA_DIR, 'cover_proxy.json')
+COVER_CACHE_DIR = os.path.join(DATA_DIR, 'covers')
+_COVER_MAX_BYTES = 20 * 1024 * 1024
+_COVER_UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+             '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
+_cover_proxy_cfg = None
+_cover_proxy_cfg_lock = threading.Lock()
+_cover_preheat_state = {
+    'running': False, 'done': 0, 'total': 0,
+    'failed': [], 'started_at': 0, 'finished_at': 0, 'stop': False,
+}
+
+
+def get_cover_proxy_config(force=False):
+    """封面代理配置：代理地址 + 各论坛 cookie（data/cover_proxy.json）"""
+    global _cover_proxy_cfg
+    with _cover_proxy_cfg_lock:
+        if _cover_proxy_cfg is None or force:
+            cfg = load_json_file(COVER_PROXY_CONFIG_FILE, {}) or {}
+            if not isinstance(cfg, dict):
+                cfg = {}
+            cfg.setdefault('proxy_url', '')
+            cfg.setdefault('domain_cookies', {})
+            _cover_proxy_cfg = cfg
+        return _cover_proxy_cfg
+
+
+def cover_proxy_config_save(cfg):
+    """保存封面代理配置（管理员接口调用）"""
+    global _cover_proxy_cfg
+    data = {
+        'proxy_url': str(cfg.get('proxy_url') or '').strip(),
+        'domain_cookies': {
+            str(k).strip().lower(): str(v).strip()
+            for k, v in (cfg.get('domain_cookies') or {}).items()
+            if str(v).strip()
+        },
+    }
+    ok = save_json_file(COVER_PROXY_CONFIG_FILE, data, indent=2)
+    if ok:
+        with _cover_proxy_cfg_lock:
+            _cover_proxy_cfg = None
+        os.makedirs(COVER_CACHE_DIR, exist_ok=True)
+    return ok
+
+
+def _cover_token(url):
+    """URL → 16 位 hex token；secret 只有服务端知道，外部无法为任意 URL 伪造"""
+    secret = str(app.secret_key or '')
+    return hashlib.sha256((secret + url).encode('utf-8')).hexdigest()[:16]
+
+
+def _proxied_cover(url):
+    """外链封面换成走本服务缓存的地址；本地路径原样返回"""
+    u = (url or '').strip()
+    if u.startswith('http://') or u.startswith('https://'):
+        return '/api/cover/' + _cover_token(u)
+    return url
+
+
+# URL 反查表：token → 原始外链。跟 novel_data 对象身份绑定，扫描重载后自动重建。
+_cover_url_map_cache = {'key': None, 'map': {}}
+
+
+def _cover_url_map():
+    key = (id(novel_data), len(novel_data or []))
+    if _cover_url_map_cache['key'] != key:
+        mapping = {}
+        for n in (novel_data or []):
+            u = str(n.get('cover_url') or '').strip()
+            if u.startswith('http://') or u.startswith('https://'):
+                mapping[_cover_token(u)] = u
+        _cover_url_map_cache['key'] = key
+        _cover_url_map_cache['map'] = mapping
+    return _cover_url_map_cache['map']
+
+
+def _sniff_image_mime(data):
+    """看文件头认图片格式；认不出返回 None（可能是错误页 HTML，不落盘）"""
+    if not data or len(data) < 12:
+        return None
+    if data[:3] == b'\xff\xd8\xff':
+        return 'image/jpeg'
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'image/png'
+    if data[:4] in (b'GIF8',):
+        return 'image/gif'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    if data[:2] == b'BM':
+        return 'image/bmp'
+    return None
+
+
+def _cover_domain_cookie(url, cfg):
+    """取该 URL 域名的 cookie：domain_cookies 的 key 按最长后缀匹配"""
+    netloc = urllib.parse.urlsplit(url).netloc.lower()
+    best_dom, cookie = '', ''
+    for dom, ck in (cfg.get('domain_cookies') or {}).items():
+        d = str(dom).strip().lstrip('.').lower()
+        if d and (netloc == d or netloc.endswith('.' + d)) and len(d) > len(best_dom):
+            best_dom, cookie = d, str(ck).strip()
+    return cookie
+
+
+def _attempt_cover_fetch(url, referer, cookie, proxy_url, timeout):
+    headers = {'User-Agent': _COVER_UA,
+               'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8'}
+    if referer:
+        headers['Referer'] = referer
+    if cookie:
+        headers['Cookie'] = cookie
+    req = urllib.request.Request(url, headers=headers)
+    if proxy_url:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({'http': proxy_url, 'https': proxy_url}))
+    else:
+        opener = urllib.request.build_opener()
+    with opener.open(req, timeout=timeout) as resp:
+        if getattr(resp, 'status', 200) != 200:
+            return None
+        data = resp.read(_COVER_MAX_BYTES + 1)
+        if len(data) > _COVER_MAX_BYTES or not _sniff_image_mime(data):
+            return None
+        return data
+
+
+def _fetch_external_cover(url, timeout=12):
+    """抓外链封面：直连(带/不带 Referer) → 代理(带/不带 Referer)，任一成功即返回"""
+    cfg = get_cover_proxy_config()
+    parts = urllib.parse.urlsplit(url)
+    referer = f"{parts.scheme}://{parts.netloc}/"
+    cookie = _cover_domain_cookie(url, cfg)
+    proxy_url = str(cfg.get('proxy_url') or '').strip()
+    attempts = [(False, referer), (False, None)]
+    if proxy_url:
+        attempts += [(True, referer), (True, None)]
+    for use_proxy, ref in attempts:
+        try:
+            data = _attempt_cover_fetch(url, ref, cookie,
+                                        proxy_url if use_proxy else None, timeout)
+            if data:
+                return data
+        except Exception as e:
+            logger.debug(f"封面抓取失败({'代理' if use_proxy else '直连'}): "
+                         f"{url[:80]} -> {e}")
+    return None
+
+
+def _store_cover_bytes(token, data):
+    """封面落盘（原子替换），失败返回 False"""
+    os.makedirs(COVER_CACHE_DIR, exist_ok=True)
+    final = os.path.join(COVER_CACHE_DIR, token)
+    tmp = final + f'.tmp{threading.get_ident()}'
+    try:
+        with _write_lock:
+            with open(tmp, 'wb') as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, final)
+        return True
+    except Exception as e:
+        logger.error(f"封面落盘失败 {token}: {e}")
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+
+def _cover_preheat_worker():
+    state = _cover_preheat_state
+    try:
+        urls = sorted({str(n.get('cover_url') or '').strip()
+                       for n in (novel_data or [])
+                       if str(n.get('cover_url') or '').startswith('http')})
+        state['total'] = len(urls)
+        state['done'] = 0
+        state['failed'] = []
+        state['stop'] = False
+        os.makedirs(COVER_CACHE_DIR, exist_ok=True)
+        for u in urls:
+            if state['stop']:
+                break
+            token = _cover_token(u)
+            if os.path.exists(os.path.join(COVER_CACHE_DIR, token)):
+                state['done'] += 1
+                continue
+            data = _fetch_external_cover(u, timeout=10)
+            if data and _store_cover_bytes(token, data):
+                pass
+            else:
+                state['failed'].append(u[:90])
+            state['done'] += 1
+            time.sleep(0.15)  # 对源站礼貌一点
+    except Exception as e:
+        logger.error(f"封面预热线程异常: {e}")
+    finally:
+        state['running'] = False
+        state['finished_at'] = time.time()
+
+
+@app.route('/api/cover/<token>')
+def cover_proxy_serve(token):
+    """封面代理：命中缓存直接回图，未命中现抓并落盘"""
+    if not re.fullmatch(r'[0-9a-f]{16}', token):
+        return '', 404
+    cache_path = os.path.join(COVER_CACHE_DIR, token)
+    if not os.path.exists(cache_path):
+        url = _cover_url_map().get(token)
+        if not url:
+            return '', 404
+        data = _fetch_external_cover(url)
+        if not data or not _store_cover_bytes(token, data):
+            return '', 404
+    mime = _sniff_image_mime(open(cache_path, 'rb').read(32)) or 'application/octet-stream'
+    resp = send_file(cache_path, mimetype=mime, conditional=True)
+    resp.headers['Cache-Control'] = 'public, max-age=604800'
+    return resp
+
+
+@app.route('/api/cover_proxy/config', methods=['GET', 'POST'])
+def cover_proxy_config_api():
+    """封面代理配置（管理员）：GET 返回配置+统计，POST 保存"""
+    if request.method == 'GET':
+        cfg = get_cover_proxy_config()
+        urls = {str(n.get('cover_url') or '').strip() for n in (novel_data or [])
+                if str(n.get('cover_url') or '').startswith('http')}
+        cached = 0
+        if os.path.isdir(COVER_CACHE_DIR):
+            cached = len([f for f in os.listdir(COVER_CACHE_DIR)
+                          if re.fullmatch(r'[0-9a-f]{16}', f)])
+        return jsonify({'success': True,
+                        'config': {'proxy_url': cfg.get('proxy_url', ''),
+                                   'domain_cookies': cfg.get('domain_cookies', {})},
+                        'external_total': len(urls), 'cached': cached})
+    if not is_admin():
+        return jsonify({'success': False, 'message': '权限不足'}), 403
+    payload = request.get_json(silent=True) or {}
+    ok = cover_proxy_config_save(payload.get('config') or {})
+    return jsonify({'success': ok,
+                    'message': '已保存' if ok else '保存失败，请重试'})
+
+
+@app.route('/api/cover/preheat', methods=['POST'])
+def cover_preheat_api():
+    """一键预热：后台线程分批抓取全部外链封面落盘（管理员）"""
+    state = _cover_preheat_state
+    if state['running']:
+        return jsonify({'success': True, 'running': True, 'state': {
+            'done': state['done'], 'total': state['total'],
+            'failed': state['failed']}})
+    if not (novel_data or []):
+        return jsonify({'success': False, 'message': '缓存为空，请先扫描'})
+    state.update({'running': True, 'done': 0, 'total': 0, 'failed': [],
+                  'started_at': time.time(), 'finished_at': 0, 'stop': False})
+    threading.Thread(target=_cover_preheat_worker, daemon=True).start()
+    return jsonify({'success': True, 'running': True})
+
+
+@app.route('/api/cover/preheat_status')
+def cover_preheat_status_api():
+    state = _cover_preheat_state
+    return jsonify({'success': True, 'running': state['running'],
+                    'done': state['done'], 'total': state['total'],
+                    'failed': state['failed'][:20],
+                    'failed_count': len(state['failed'])})
+
+
 # ==================== 路由 ====================
 def _progress_api_payload(d):
     """把一份进度 dict（父进程内存态或子进程快照）拼成接口响应。
@@ -5925,8 +6209,9 @@ def pick_random_novel(exclude_work_id=None, prefer_rich=True):
             'intro': intro,
             'file_path': base_info.get('file_path', ''),
             'has_intro': bool(intro),
-            # 封面：配图目录首图 > 正文封面外链；为空时卡片用书名首字占位
-            'cover_url': find_cover_url(base_info),
+            # 封面：配图目录首图 > 正文封面外链；外链统一走本地代理缓存
+            # （手机等无代理设备也能看，2026-12-08）
+            'cover_url': _proxied_cover(find_cover_url(base_info)),
         }
 
     candidates = novel_data
@@ -6748,7 +7033,7 @@ def novel_detail(file_path):
 
     return render_template('novel_detail.html',
         title=base_info['title'],
-        cover_url=find_cover_url(base_info),
+        cover_url=_proxied_cover(find_cover_url(base_info)),
         cover_initial=pick_cover_initial(base_info.get('title')),
         author=base_info['author'],
         author_main=detail_main_author,

@@ -528,6 +528,48 @@ italic_default=False, note=None) %}
                 </div>
             </div>
 
+            <!-- 外链封面代理缓存（2026-12-08） -->
+            <div class="config-card" id="admin-cover-proxy">
+                <div class="card-header" onclick="toggleCard(this)">
+                    <span class="card-icon">{{ icon('image') }}</span>
+                    <h2>外链封面缓存</h2>
+                    <span class="expand-icon">{{ icon('chevron-down', 'sm') }}</span>
+                </div>
+                <div class="card-content">
+                    <div class="form-hint">
+                        {{ icon('info', 'sm') }} 外链封面（约 720 张）在手机等无代理设备上看不到。
+                        服务器会代抓并缓存：手机请求封面 → 服务器有缓存直接回图，没缓存现抓一次落盘。
+                        <b>被墙+需登录的论坛封面</b>需要下面填 cookie，抓取时走代理。
+                    </div>
+                    <div class="form-group">
+                        <label>{{ icon('shield', 'sm') }} 代理地址</label><span class="field-note">抓被墙域名时走，如 http://192.168.50.20:7890</span>
+                        <input type="text" id="coverProxyUrl" placeholder="http://192.168.50.20:7890" autocomplete="off">
+                    </div>
+                    <h3>{{ icon('key-round', 'sm') }} 论坛 cookie（PC 登录后 F12 → Network → 任一请求 → Request Headers → 复制 Cookie 值）</h3>
+                    <div class="form-group">
+                        <label>sis001.com</label>
+                        <textarea id="coverCookie_sis001.com" rows="2" placeholder="cdb2_sid=xxx; cdb2_auth=xxx; ..." autocomplete="off"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>sexinsex.net</label>
+                        <textarea id="coverCookie_sexinsex.net" rows="2" placeholder="cdb3_sid=xxx; cdb3_auth=xxx; ..." autocomplete="off"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>sex8.cc</label>
+                        <textarea id="coverCookie_sex8.cc" rows="2" placeholder="A8tI_2132_...=xxx; ..." autocomplete="off"></textarea>
+                    </div>
+                    <div class="form-hint">
+                        {{ icon('lightbulb', 'sm') }} 登录论坛时勾选最长时效的「保存登录状态」，cookie 可以一年不用换。
+                    </div>
+                    <div class="button-group" style="gap: 10px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-success" id="coverProxySaveBtn">保存配置</button>
+                        <button type="button" class="btn btn-secondary" id="coverPreheatBtn">开始预热</button>
+                    </div>
+                    <div class="form-hint" id="coverProxyStats" style="display: block;">统计加载中...</div>
+                    <div class="form-hint" id="coverPreheatStatus" style="display: block;"></div>
+                </div>
+            </div>
+
             <!-- 标签自动化（原「其他配置」卡的同名小节拆出） -->
             <div class="config-card" id="admin-tags">
                 <div class="card-header" onclick="toggleCard(this)">
@@ -1134,6 +1176,87 @@ italic_default=False, note=None) %}
                 e.returnValue = '';
             }
         });
+    })();
+
+    // ===== 外链封面代理缓存（2026-12-08）=====
+    (function () {
+        var statsEl = document.getElementById('coverProxyStats');
+        var statusEl = document.getElementById('coverPreheatStatus');
+        if (!statsEl) return;
+
+        function loadCoverConfig() {
+            fetch('/api/cover_proxy/config', { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.success) return;
+                    document.getElementById('coverProxyUrl').value = d.config.proxy_url || '';
+                    var cookies = d.config.domain_cookies || {};
+                    ['sis001.com', 'sexinsex.net', 'sex8.cc'].forEach(function (dom) {
+                        var el = document.getElementById('coverCookie_' + dom);
+                        if (el) el.value = cookies[dom] || '';
+                    });
+                    statsEl.textContent = '外链封面 ' + d.external_total + ' 张，已缓存 ' + d.cached + ' 张'
+                        + (d.external_total > 0 && d.cached >= d.external_total ? '（全部就绪 ✅）' : '');
+                })
+                .catch(function () { statsEl.textContent = '配置加载失败'; });
+        }
+
+        document.getElementById('coverProxySaveBtn').addEventListener('click', function () {
+            var config = {
+                proxy_url: document.getElementById('coverProxyUrl').value.trim(),
+                domain_cookies: {}
+            };
+            ['sis001.com', 'sexinsex.net', 'sex8.cc'].forEach(function (dom) {
+                var el = document.getElementById('coverCookie_' + dom);
+                if (el && el.value.trim()) config.domain_cookies[dom] = el.value.trim();
+            });
+            fetch('/api/cover_proxy/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ config: config })
+            })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (typeof showNotification === 'function') showNotification(d.message || (d.success ? '已保存' : '保存失败'), d.success ? 'success' : 'error');
+                    loadCoverConfig();
+                });
+        });
+
+        var pollTimer = null;
+        function pollPreheat() {
+            fetch('/api/cover/preheat_status')
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.success) return;
+                    var msg = '预热进度：' + d.done + ' / ' + d.total
+                        + (d.failed_count ? '，失败 ' + d.failed_count + ' 张' : '');
+                    if (d.running) {
+                        statusEl.textContent = msg + '（进行中，可离开页面）';
+                        if (!pollTimer) pollTimer = setInterval(pollPreheat, 3000);
+                    } else {
+                        statusEl.textContent = d.total > 0
+                            ? msg + (d.failed_count ? '。失败域名多为 cookie 失效，重新粘贴后再预热即可。' : '，全部完成 ✅')
+                            : '';
+                        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                        loadCoverConfig();
+                    }
+                });
+        }
+
+        document.getElementById('coverPreheatBtn').addEventListener('click', function () {
+            fetch('/api/cover/preheat', { method: 'POST' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.success) {
+                        if (typeof showNotification === 'function') showNotification(d.message || '启动失败', 'error');
+                        return;
+                    }
+                    if (typeof showNotification === 'function') showNotification('预热已开始', 'success');
+                    pollPreheat();
+                });
+        });
+
+        loadCoverConfig();
     })();
 </script>
 {% endblock %}
