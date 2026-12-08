@@ -21,7 +21,7 @@ import urllib.request
 from datetime import datetime, timedelta
 from functools import wraps
 from collections import OrderedDict
-from flask import Flask, render_template, request, redirect, url_for, jsonify, session, send_file
+from flask import Flask, render_template, request, redirect, url_for, jsonify, session, send_file, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -2536,12 +2536,40 @@ def pick_cover_initial(title, fallback='书'):
     return fallback
 
 
+# 手动封面目录（2026-12-08）：data/covers_manual/ 下放与 TXT 同名的图片，
+# 优先级高于一切自动判断（配图目录/外链/简介首图）。纯文件名约定，TXT 零改动。
+MANUAL_COVER_DIR = os.path.join(DATA_DIR, 'covers_manual')
+_MANUAL_COVER_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+
+
+def _find_manual_cover(filename):
+    """在 covers_manual/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空"""
+    if not filename:
+        return ''
+    stem = os.path.splitext(filename)[0]
+    try:
+        for f in os.listdir(MANUAL_COVER_DIR):
+            fstem, ext = os.path.splitext(f)
+            if fstem == stem and ext.lower() in _MANUAL_COVER_EXTS:
+                return f
+    except OSError:
+        pass
+    return ''
+
+
 def find_cover_url(novel):
     """给「每日推荐」卡片找封面，返回可直接用于 <img src> 的地址；没有则空串。"""
     if not isinstance(novel, dict):
         return ''
 
     filename = novel.get('filename') or os.path.basename(str(novel.get('file_path') or ''))
+
+    # ① 手动封面（2026-12-08）：covers_manual/ 下与 TXT 同名的图片，优先级最高
+    manual = _find_manual_cover(filename)
+    if manual:
+        return '/api/cover_manual/' + urllib.parse.quote(manual)
+
+    # ② 配图目录首图
     folder = get_image_folder_for_novel(filename) if filename else None
     if folder:
         picked = _pick_cover_image(folder)
@@ -5525,6 +5553,16 @@ def cover_proxy_config_api():
     ok = cover_proxy_config_save(payload.get('config') or {})
     return jsonify({'success': ok,
                     'message': '已保存' if ok else '保存失败，请重试'})
+
+
+@app.route('/api/cover_manual/<path:name>')
+def serve_manual_cover(name):
+    """手动封面图片服务：只放行「书名 stem + 已知图片扩展名」，杜绝路径穿越"""
+    stem, ext = os.path.splitext(name)
+    if (not stem) or ext.lower() not in _MANUAL_COVER_EXTS:
+        return '', 404
+    return send_from_directory(MANUAL_COVER_DIR, stem + ext,
+                               conditional=True, max_age=604800)
 
 
 @app.route('/api/cover/missing')
