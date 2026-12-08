@@ -2098,24 +2098,14 @@ body.dark-mode .reading-status-btn.is-none:hover {
 /* 表格里作者单行省略：作者列只有 12%，超长主名 + 马甲用 flex-wrap
    会折成两三行把行高撑乱。表格内改为单行截断（省略号收尾），
    完整作者串放在容器的 title 里，悬停可看；移动端卡片与详情页不受影响。
-   inline-flex + 垂直居中让作者名和马甲按钮真正居中。
-   2026-12-04 补 max-width:100%：之前容器被内容撑开，
-   td:nth-child(2) a 的 max-width:100% 因此形同虚设，
-   超长作者名会横向溢出、和第三列「标签」胶囊重叠。 */
+   2026-11-30 改回 inline-flex + 垂直居中：作者列现在只有「主名 + ＋N 按钮」，
+   不再需要 block 的整行截断；block 的行盒基线对齐会让按钮下坠，
+   flex 的 align-items: center 才能让按钮和作者名真正居中。 */
 .novel-table td .author-links {
     display: inline-flex;
     align-items: center;
-    max-width: 100%;
     overflow: hidden;
     white-space: nowrap;
-}
-
-/* 作者名可被压缩出省略号；马甲按钮固定 20px 不被挤掉 */
-.novel-table td .author-links .author-link {
-    min-width: 0;
-}
-.novel-table td .author-links .alias-pop-trigger {
-    flex: none;
 }
 
 /* block 化后 flex gap 失效，马甲与主名的间距改用外边距 */
@@ -2412,13 +2402,6 @@ body.dark-mode .random-refresh-btn:disabled {
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
-    /* 2026-12-05 封面改成 <a>（点图进详情页）：压掉链接默认样式，补可点提示 */
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-}
-.random-cover:hover img {
-    filter: brightness(1.06);
 }
 
 .random-cover img {
@@ -2428,14 +2411,16 @@ body.dark-mode .random-refresh-btn:disabled {
     display: block;
 }
 
-/* 占位封：主题绿渐变 + 书名首字，像一本简装书 */
-/* 占位底图放 static/images/cover-placeholder.webp（216×288，3:4）。
-   图不存在时浏览器会跳过该层、回退到下面的渐变，所以不做也不会坏。 */
+/* 占位封：主题绿渐变底 + 居中加载动图（2026-12-08 换掉书名首字方案） */
 .random-cover-empty {
     background:
-        url('/static/images/cover-placeholder.webp') center / cover no-repeat,
+        url('/static/images/cover-loading.gif') center / 42% no-repeat,
         linear-gradient(150deg, var(--color-primary-light), var(--color-primary-dark));
     color: #fff;
+}
+
+.random-cover-empty .random-cover-initial {
+    display: none;
 }
 
 .random-cover-initial {
@@ -5461,20 +5446,21 @@ body.dark-mode .alias-pop .alias-pop-link:hover {
     color: var(--dark-text-primary);
 }
 
-/* 主页作者后的马甲按钮：2026-12-04 收成 20px 正圆。
-   原来 padding 1px 8px 撑出 32×18 的胶囊，左右留白偏多；
-   现在只留图标自身 14px 加一圈细边，接近正方形/圆形。
-   vertical-align: middle 拉回与作者名的中线对齐。 */
+/* 2026-11-30 ＋N 按钮与作者名居中对齐：inline-flex 默认按基线对齐，
+   按钮比作者文字高，会显得往下坠。vertical-align: middle 拉回中线，
+   同时收紧内边距和行高，让按钮和作者名视觉等高。 */
 .author-links .alias-pop-trigger {
     vertical-align: middle;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    margin-left: 4px;
-    border-radius: 50%;
+    padding: 0 7px;
+    line-height: 1.4;
+}
+
+/* 2026-11-30 第二轮微调：字号继承作者名、行高收紧，按钮与作者名完全等高 */
+.author-links .alias-pop-trigger {
     font-size: inherit;
-    line-height: 1;
-    justify-content: center;
+    line-height: 1.2;
+    padding: 1px 8px;
+    margin-left: 4px;
 }
 
 /* 2026-11-30 ＋N 文字换成 users-2 图标：图标在按钮里垂直对齐微调 */
