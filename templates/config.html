@@ -537,21 +537,19 @@ italic_default=False, note=None) %}
                 </div>
                 <div class="card-content">
                     <div class="form-hint">
-                        {{ icon('info', 'sm') }} 外链封面（约 720 张）在手机等无代理设备上看不到。
-                        服务器会代抓并缓存：手机请求封面 → 服务器有缓存直接回图，没缓存现抓一次落盘。
-                        <b>被墙+需登录的论坛封面</b>需要下面填 cookie，抓取时走代理。
+                        {{ icon('info', 'sm') }} 外链封面由服务器代抓并缓存，抓一次永久使用，手机等设备无需代理即可显示。
                     </div>
                     <div class="form-group">
-                        <label>{{ icon('shield', 'sm') }} 代理地址</label><span class="field-note">抓被墙域名时走，如 http://192.168.50.20:7890</span>
-                        <input type="text" id="coverProxyUrl" placeholder="http://192.168.50.20:7890" autocomplete="off">
+                        <label>{{ icon('shield', 'sm') }} 代理地址</label><span class="field-note">可选，仅被墙站点需要</span>
+                        <input type="text" id="coverProxyUrl" placeholder="http://IP:端口" autocomplete="off">
                     </div>
-                    <h3>{{ icon('key-round', 'sm') }} 论坛 cookie（PC 登录后 F12 → Network → 任一请求 → Request Headers → 复制 Cookie 值）</h3>
+                    <h3>{{ icon('key-round', 'sm') }} 站点 cookie（PC 登录后按 F12 → 网络 → 点任一请求 → 复制 Cookie 值）</h3>
                     <div id="coverCookieRows"></div>
                     <div class="button-group" style="gap: 10px;">
                         <button type="button" class="btn btn-secondary" id="coverCookieAddBtn">{{ icon('plus', 'sm') }} 添加网站</button>
                     </div>
                     <div class="form-hint">
-                        {{ icon('lightbulb', 'sm') }} 登录论坛时勾选最长时效的「保存登录状态」，cookie 可以一年不用换。
+                        {{ icon('lightbulb', 'sm') }} 登录时勾选最长时效的「保存登录状态」，cookie 可以一年不用换。
                     </div>
                     <div class="button-group" style="gap: 10px; flex-wrap: wrap;">
                         <button type="button" class="btn btn-success" id="coverProxySaveBtn">保存配置</button>
