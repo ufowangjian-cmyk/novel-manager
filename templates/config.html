@@ -1180,21 +1180,20 @@ italic_default=False, note=None) %}
 
         // 动态 cookie 行：域名 + cookie + 删除（编辑交互与标签管理同款思路）
         function addCookieRow(domain, cookie) {
-            var group = document.createElement('div');
-            group.className = 'form-group';
-            group.style.cssText = 'position: relative; padding-right: 44px;';
-            group.innerHTML =
-                '<label style="display:flex; align-items:center; gap:8px;">' +
+            var row = document.createElement('div');
+            row.className = 'cover-cookie-row';
+            row.innerHTML =
+                '<div class="cover-cookie-head">' +
                 '<input type="text" class="cover-cookie-domain" value="' + (domain || '') + '" ' +
-                'placeholder="域名，如 sis001.com" style="max-width: 200px;" autocomplete="off">' +
-                '<button type="button" class="btn btn-danger btn-sm cover-cookie-del" title="删除此网站">{{ icon("trash-2", "sm") }}</button>' +
-                '</label>' +
+                'placeholder="域名，如 sis001.com" autocomplete="off">' +
+                '<button type="button" class="btn btn-danger btn-sm cover-cookie-del" title="删除此网站">{{ icon("trash-2", "sm") }} 删除</button>' +
+                '</div>' +
                 '<textarea class="cover-cookie-value" rows="2" placeholder="粘贴该站点的 Cookie 值" autocomplete="off"></textarea>';
-            group.querySelector('.cover-cookie-value').value = cookie || '';
-            group.querySelector('.cover-cookie-del').addEventListener('click', function () {
-                group.remove();
+            row.querySelector('.cover-cookie-value').value = cookie || '';
+            row.querySelector('.cover-cookie-del').addEventListener('click', function () {
+                row.remove();
             });
-            rowsEl.appendChild(group);
+            rowsEl.appendChild(row);
         }
 
         document.getElementById('coverCookieAddBtn').addEventListener('click', function () {
@@ -1203,10 +1202,10 @@ italic_default=False, note=None) %}
 
         function collectCookies() {
             var cookies = {};
-            rowsEl.querySelectorAll('.form-group').forEach(function (group) {
-                var dom = group.querySelector('.cover-cookie-domain').value.trim().toLowerCase()
+            rowsEl.querySelectorAll('.cover-cookie-row').forEach(function (row) {
+                var dom = row.querySelector('.cover-cookie-domain').value.trim().toLowerCase()
                     .replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-                var ck = group.querySelector('.cover-cookie-value').value.trim();
+                var ck = row.querySelector('.cover-cookie-value').value.trim();
                 if (dom && ck) cookies[dom] = ck;
             });
             return cookies;

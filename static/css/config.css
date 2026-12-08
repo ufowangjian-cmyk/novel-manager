@@ -2651,3 +2651,56 @@ body.dark-mode .memory-detail .stat-value {
     grid-column: 2;
     align-self: center;
 }
+
+/* ============================================
+   外链封面缓存：cookie 动态行（2026-12-08）
+   不用 .form-group 是为了躲开「label+控件自动两列网格」的通用规则；
+   这里是复合结构（input+button+textarea），自己排。 */
+.cover-cookie-row {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-input);
+    border-radius: 10px;
+    background: var(--bg-input);
+}
+.cover-cookie-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.cover-cookie-head .cover-cookie-domain {
+    flex: 0 0 220px;
+    padding: 6px 10px;
+    font-size: 13.5px;
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    background: var(--bg-card);
+}
+.cover-cookie-head .cover-cookie-del {
+    margin-left: auto;
+}
+.cover-cookie-value {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-family: Consolas, monospace;
+    line-height: 1.5;
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    background: var(--bg-card);
+    resize: vertical;
+}
+body.dark-mode .cover-cookie-row,
+body.dark-mode .cover-cookie-head .cover-cookie-domain,
+body.dark-mode .cover-cookie-value {
+    background: var(--dark-bg-input);
+    border-color: var(--dark-border-secondary);
+    color: var(--dark-text-primary);
+}
+body.dark-mode .cover-cookie-head .cover-cookie-domain:focus,
+body.dark-mode .cover-cookie-value:focus {
+    border-color: var(--color-primary-light);
+}
