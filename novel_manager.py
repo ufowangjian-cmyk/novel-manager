@@ -1294,8 +1294,9 @@ ADMIN_EXACT_PATHS = {
     '/api/emoji/image-mapping/save',
     '/api/cover_proxy/config',
     '/api/cover/preheat',
+    '/api/cover/missing',
 }
-ADMIN_PATH_PREFIXES = ('/admin/', '/api/tag/', '/api/users/')
+ADMIN_PATH_PREFIXES = ('/admin/', '/api/tag/', '/api/users/', '/api/cover/upload/')
 
 def is_admin_path(path):
     return path in ADMIN_EXACT_PATHS or path.startswith(ADMIN_PATH_PREFIXES)
@@ -5524,6 +5525,47 @@ def cover_proxy_config_api():
     ok = cover_proxy_config_save(payload.get('config') or {})
     return jsonify({'success': ok,
                     'message': '已保存' if ok else '保存失败，请重试'})
+
+
+@app.route('/api/cover/missing')
+def cover_missing_api():
+    """未缓存的封面对照表（管理员）：给 PC 浏览器补漏脚本用
+
+    返回 [{token, url, domain}]。ScriptCat 脚本拿这份清单，
+    在已过 Cloudflare 质询的论坛页面里抓图后回传 /api/cover/upload/<token>。
+    """
+    mapping = _cover_url_map()
+    items = []
+    for token, url in mapping.items():
+        if os.path.exists(os.path.join(COVER_CACHE_DIR, token)):
+            continue
+        items.append({'token': token, 'url': url,
+                      'domain': urllib.parse.urlsplit(url).netloc})
+    return jsonify({'success': True, 'count': len(items), 'items': items})
+
+
+@app.route('/api/cover/upload/<token>', methods=['POST'])
+def cover_upload_api(token):
+    """浏览器脚本回传的封面图（管理员）：base64 → 落盘
+
+    只接受缺失清单里登记过的 token，且必须能嗅出图片格式，防滥用。
+    """
+    if not re.fullmatch(r'[0-9a-f]{16}', token):
+        return jsonify({'success': False, 'message': '非法 token'}), 400
+    url = _cover_url_map().get(token)
+    if not url:
+        return jsonify({'success': False, 'message': 'token 不在封面清单中'}), 404
+    payload = request.get_json(silent=True) or {}
+    import base64 as _b64
+    try:
+        data = _b64.b64decode(payload.get('data') or '', validate=True)
+    except Exception:
+        return jsonify({'success': False, 'message': 'base64 解码失败'}), 400
+    if not data or len(data) > _COVER_MAX_BYTES or not _sniff_image_mime(data):
+        return jsonify({'success': False, 'message': '内容不是有效图片'}), 400
+    if not _store_cover_bytes(token, data):
+        return jsonify({'success': False, 'message': '落盘失败'}), 500
+    return jsonify({'success': True})
 
 
 @app.route('/api/cover/preheat', methods=['POST'])
