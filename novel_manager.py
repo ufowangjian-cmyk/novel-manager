@@ -8573,7 +8573,10 @@ def serve_local_video():
         return '', 404
 
     video_path, ext = found
-    resp = send_file(video_path, mimetype=MIME_TYPES.get(ext, 'video/mp4'))
+    # conditional=True 开启 HTTP Range：浏览器才能流式播放/拖进度条，
+    # 否则大 MP4 要几乎下完才能播，看起来就是"加载很慢"
+    resp = send_file(video_path, mimetype=MIME_TYPES.get(ext, 'video/mp4'),
+                     conditional=True)
     # 同 local_image：媒体文件不参与 30 天静态缓存（见上注释）
     resp.headers['Cache-Control'] = 'no-cache'
     return resp
@@ -8589,7 +8592,8 @@ def serve_local_audio():
         return '', 404
 
     audio_path, ext = found
-    resp = send_file(audio_path, mimetype=MIME_TYPES.get(ext, 'audio/mpeg'))
+    resp = send_file(audio_path, mimetype=MIME_TYPES.get(ext, 'audio/mpeg'),
+                     conditional=True)  # 同视频：开启 Range 流式播放
     # 同 local_image：媒体文件不参与 30 天静态缓存（见上注释）
     resp.headers['Cache-Control'] = 'no-cache'
     return resp
