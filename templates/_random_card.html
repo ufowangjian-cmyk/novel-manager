@@ -22,7 +22,7 @@
     {% if novel.cover_url %}
     <div class="random-cover" data-initial="{{ (novel.title or '书')[:1] }}">
         <a class="random-cover-link" href="{{ detail_url_with_state(novel_url_token(novel.file_path, novel.work_id)) }}" aria-label="打开详情：{{ novel.title }}"><img src="{{ novel.cover_url }}" alt="{{ novel.title }} 封面" loading="lazy" referrerpolicy="no-referrer"
-             onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
+             onload="var p=this.closest('.random-cover');if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
              onerror="this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
     </div>
     {% else %}
