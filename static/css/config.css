@@ -2704,3 +2704,12 @@ body.dark-mode .cover-cookie-head .cover-cookie-domain:focus,
 body.dark-mode .cover-cookie-value:focus {
     border-color: var(--color-primary-light);
 }
+
+/* 封面缓存卡：card-content 是 auto-fit 多列网格，卡内块级元素必须显式跨全列 */
+#admin-cover-proxy > .card-content > h3,
+#admin-cover-proxy > .card-content > #coverCookieRows,
+#admin-cover-proxy > .card-content > .button-group,
+#admin-cover-proxy > .card-content > .form-group,
+#admin-cover-proxy > .card-content > .form-hint {
+    grid-column: 1 / -1;
+}
