@@ -822,9 +822,9 @@ const RandomNovel = (function () {
                         onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
                         onerror="this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
                </div>`
-            : `<div class="random-cover random-cover-empty" data-initial="${initial}">
+            : `<a class="random-cover random-cover-empty" href="${escapeHtml(n.detail_url)}" aria-label="打开详情：${escapeHtml(n.title)}" data-initial="${initial}">
                    <span class="random-cover-initial">${initial}</span>
-               </div>`;
+               </a>`;
 
         return `
         <div class="random-card" data-work-id="${escapeHtml(n.work_id)}">
