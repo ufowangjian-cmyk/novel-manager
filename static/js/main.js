@@ -818,9 +818,9 @@ const RandomNovel = (function () {
         const initial = escapeHtml((n.title || '书').slice(0, 1));
         const cover = n.cover_url
             ? `<div class="random-cover" data-initial="${initial}">
-                   <img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer"
+                   <a class="random-cover-link" href="${escapeHtml(n.detail_url)}" aria-label="打开详情：${escapeHtml(n.title)}"><img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer"
                         onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
-                        onerror="this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;">
+                        onerror="this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
                </div>`
             : `<div class="random-cover random-cover-empty" data-initial="${initial}">
                    <span class="random-cover-initial">${initial}</span>

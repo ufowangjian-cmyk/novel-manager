@@ -2406,6 +2406,13 @@ body.dark-mode .random-refresh-btn:disabled {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
 }
 
+.random-cover-link {
+    /* 封面图包了一层详情链接：撑满封面格，点击整图进详情 */
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .random-cover img {
     width: 100%;
     height: 100%;
