@@ -466,6 +466,33 @@
             }
         }, true);
 
+        // 简介图片加载失败 → 阅读页同款兜底块（2026-12-08）：占位图 + 查看原图链接。
+        // 链接与图片地址一致；用 DOM 属性赋值避免 URL 特殊字符进 innerHTML。
+        document.addEventListener('error', function (e) {
+            var img = e.target;
+            if (!img || img.tagName !== 'IMG' || !img.classList
+                || !img.classList.contains('inline-image') || img.dataset.fbdone) {
+                return;
+            }
+            img.dataset.fbdone = '1';
+            var src = img.src;
+            var wrap = document.createElement('div');
+            wrap.className = 'image-fallback-placeholder';
+            var ph = document.createElement('img');
+            ph.className = 'fallback-image';
+            ph.src = '/static/images/image-placeholder.svg';
+            ph.alt = '图片加载失败';
+            var link = document.createElement('a');
+            link.href = src;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'fallback-link';
+            link.textContent = '查看原图';
+            wrap.appendChild(ph);
+            wrap.appendChild(link);
+            img.replaceWith(wrap);
+        }, true);
+
         // 马甲气泡（2026-11-30）：popover 默认贴视口左上角，打开时按触发按钮坐标
         // 摆到按钮正下方（超宽时右缘贴边）。与主页「+N 标签」的定位同一套路。
         (function () {
