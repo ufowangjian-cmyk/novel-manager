@@ -5565,6 +5565,44 @@ def serve_manual_cover(name):
                                conditional=True, max_age=604800)
 
 
+def _cover_cors_origin(origin):
+    """CORS 来源白名单：本机/局域网地址 + 库内封面外链域名（含子域）"""
+    if not origin:
+        return None
+    if origin.startswith(('http://192.168.', 'http://10.', 'http://127.0.0.1',
+                          'http://localhost', 'https://localhost')):
+        return origin
+    try:
+        host = urllib.parse.urlsplit(origin).netloc.lower()
+    except Exception:
+        return None
+    for netloc in {urllib.parse.urlsplit(u).netloc.lower()
+                   for u in _cover_url_map().values()}:
+        if host == netloc or host.endswith('.' + netloc):
+            return origin
+    return None
+
+
+@app.after_request
+def _cover_cors_headers(resp):
+    """给封面补漏脚本的两个接口开 CORS 凭据授权（2026-12-08）。
+
+    ScriptCat 的 GM_xmlhttpRequest 不一定带目标域 cookie，改由脚本用
+    原生 fetch(credentials:include) 调用 —— 这要求服务端显式放行 CORS，
+    且来源必须是局域网地址或封面外链域（防第三方站点拿会话打接口）。
+    """
+    if request.path == '/api/cover/missing' or \
+            request.path.startswith('/api/cover/upload/'):
+        allowed = _cover_cors_origin(request.headers.get('Origin'))
+        if allowed:
+            resp.headers['Access-Control-Allow-Origin'] = allowed
+            resp.headers['Access-Control-Allow-Credentials'] = 'true'
+            resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+            resp.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+            resp.headers['Vary'] = 'Origin'
+    return resp
+
+
 @app.route('/api/cover/missing')
 def cover_missing_api():
     """未缓存的封面对照表（管理员）：给 PC 浏览器补漏脚本用
