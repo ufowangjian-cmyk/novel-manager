@@ -1314,6 +1314,12 @@ def _auth_denied(message, code):
 def require_auth():
     path = request.path
 
+    # CORS 预检（2026-12-08）：浏览器按规范发 OPTIONS 时不带任何 cookie，
+    # 不能拿认证规则去卡它 —— 放行后由 after_request 的白名单决定是否
+    # 给预检响应加 CORS 头（不在白名单的 Origin 拿不到头，照样失败）。
+    if request.method == 'OPTIONS' and request.headers.get('Origin'):
+        return
+
     if path.startswith('/static') or path in PUBLIC_PATHS:
         return
 
