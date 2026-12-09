@@ -2411,6 +2411,11 @@ body.dark-mode .random-refresh-btn:disabled {
     display: block;
     width: 100%;
     height: 100%;
+    text-decoration: none;
+}
+
+.random-cover {
+    text-decoration: none;
 }
 
 .random-cover img {
@@ -2436,6 +2441,7 @@ body.dark-mode .random-refresh-btn:disabled {
     line-height: 1;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
     user-select: none;
+    text-decoration: none;
 }
 
 .random-empty {
