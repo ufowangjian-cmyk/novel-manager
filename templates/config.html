@@ -969,7 +969,7 @@ italic_default=False, note=None) %}
 {% if session.user_role == 'admin' %}
 <div class="button-group" style="margin-top: 20px; justify-content: center;">
     <button class="btn btn-success" onclick="saveAllConfig()">
-        {{ icon('save', 'sm') }} 保存全部配置
+        {{ icon('save', 'sm') }} 保存我的阅读偏好
     </button>
     <button class="btn btn-warning" onclick="reloadConfig()">
         {{ icon('refresh-cw', 'sm') }} 重载配置
@@ -997,8 +997,8 @@ italic_default=False, note=None) %}
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/common.js') }}"></script>
-<script src="{{ url_for('static', filename='js/config.js') }}"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}?v={{ css_version }}"></script>
+<script src="{{ url_for('static', filename='js/config.js') }}?v={{ css_version }}"></script>
 <script>
     // ===== 配置卡片展开状态记忆 =====
     // 默认全部展开；用户点过哪张就记住哪张，刷新后保持。

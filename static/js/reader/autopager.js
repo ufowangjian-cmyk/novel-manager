@@ -256,6 +256,8 @@
                     ? '── 跳过空章节 ' + nextTarget.skipped.map(function (s) { return '「' + s + '」'; }).join('') + ' ──'
                     : null;
                 var blankTipText = !result.hasContent ? '── 本章为分隔标题，无正文 ──' : null;
+                // 本次加载是否跨章（advanceTarget 会更新 nextTarget，故先记下）
+                var isChapterJump = !!(nextTarget && nextTarget.type === 'chapter');
 
                 result.nodes.forEach(function (node) {
                     content.appendChild(node);
@@ -286,20 +288,29 @@
                 if (indicator && result.indicator) indicator.textContent = result.indicator;
 
                 postProcess();
-                // 提示行在 DOM 重建之后插入，才不会被 convertAllTextEmoji 抹掉；
-                // 位置插在新段第一行之前（跨章提示应夹在上一章末尾与新章开头之间），
+                // 提示行/章节分隔装饰在 DOM 重建之后插入，才不会被 convertAllTextEmoji 抹掉；
+                // 位置插在新段第一行之前（应夹在上一章末尾与新章开头之间），
                 // rebuildLineRefs 已按重建后的 DOM 建好映射，取最后一段首行做锚点。
+                var lastSeg = segments[segments.length - 1];
+                var anchor = lastSeg && lastSeg.lines && lastSeg.lines[0];
+                function insertBeforeAnchor(el) {
+                    if (anchor && anchor.parentNode === content) content.insertBefore(el, anchor);
+                    else content.appendChild(el);   // 兜底
+                }
+                // 跨章分隔装饰：让章节切换有明显的视觉断点（在空章节提示之上）
+                if (isChapterJump) {
+                    var divider = document.createElement('div');
+                    divider.className = 'autoload-chapter-divider';
+                    divider.innerHTML = '<span class="acd-line"></span>' +
+                        '<span class="acd-mark" aria-hidden="true">❖</span>' +
+                        '<span class="acd-line"></span>';
+                    insertBeforeAnchor(divider);
+                }
                 if (skipTipText || blankTipText) {
                     var tip = document.createElement('div');
                     tip.className = 'autoload-chapter-blank';
                     tip.textContent = skipTipText || blankTipText;
-                    var lastSeg = segments[segments.length - 1];
-                    var anchor = lastSeg && lastSeg.lines && lastSeg.lines[0];
-                    if (anchor && anchor.parentNode === content) {
-                        content.insertBefore(tip, anchor);
-                    } else {
-                        content.appendChild(tip);   // 兜底
-                    }
+                    insertBeforeAnchor(tip);
                 }
                 hideStatus();
             })

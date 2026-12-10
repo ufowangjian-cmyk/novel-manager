@@ -875,16 +875,27 @@
     // 转换所有内容（完整版）
     function convertAllTextEmoji() {
         const readingContent = document.getElementById('readingContent');
-        const lines = document.querySelectorAll('.content-line');
+        // 遍历全部子元素：正文行走转换重建；无缝续读的章节分隔装饰/提示行
+        // 不是 .content-line，若不在此处保留会被 innerHTML 重建整个抹掉
+        // （跨章分隔装饰在"加载下一页"时消失的根因，2026-12-10 修）
+        const allEls = Array.from(readingContent ? readingContent.children : []);
 
-        if (!readingContent || lines.length === 0) return;
+        if (!readingContent || allEls.length === 0) return;
 
 
         const startTime = Date.now();
         const container = document.createElement('div');
         let convertedCount = 0;
 
-        lines.forEach(line => {
+        allEls.forEach(line => {
+            if (!line.classList.contains('content-line')) {
+                if (line.classList.contains('autoload-chapter-divider') ||
+                    line.classList.contains('autoload-chapter-blank')) {
+                    container.appendChild(line);   // 原样保留位置
+                }
+                return;
+            }
+
             const newLine = document.createElement('div');
             newLine.className = line.className;
 
