@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>震动测试</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f5f5f5; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .status { padding: 14px; border-radius: 8px; background: #fff; margin-bottom: 20px; font-size: 15px; line-height: 1.6; }
+  .ok { color: #1a7f37; }
+  .no { color: #c0392b; }
+  button { width: 100%; padding: 20px; font-size: 18px; border: 0; border-radius: 10px; background: #2b6cb0; color: #fff; margin-bottom: 14px; }
+  button.alt { background: #555; }
+  .tip { font-size: 13px; color: #666; line-height: 1.7; }
+</style>
+</head>
+<body>
+<h1>手机震动测试</h1>
+<div class="status" id="status">检测中…</div>
+<button onclick="testLong()">测试：明显震动（0.6 秒）</button>
+<button class="alt" onclick="testShort()">测试：短震动（10 毫秒，现有代码用的强度）</button>
+<p class="tip">
+  点第一个按钮：如果手机明显震了一下，说明浏览器支持震动，只是现有代码震得太轻。<br>
+  点第二个按钮：这是阅读器现在实际用的时长，感受一下能不能察觉。<br>
+  建议用系统浏览器（Chrome / 自带浏览器）打开；微信或 QQ 内置浏览器可能禁用了震动。
+</p>
+<script>
+  var supported = 'vibrate' in navigator && typeof navigator.vibrate === 'function';
+  var s = document.getElementById('status');
+  if (supported) {
+    s.innerHTML = '<span class="ok">✓ 当前浏览器支持震动 API</span>';
+  } else {
+    s.innerHTML = '<span class="no">✗ 当前浏览器不支持震动 API（换系统浏览器再试）</span>';
+  }
+  function testLong() {
+    if (supported) navigator.vibrate([300, 120, 300]);
+    else alert('当前浏览器不支持震动');
+  }
+  function testShort() {
+    if (supported) navigator.vibrate(10);
+    else alert('当前浏览器不支持震动');
+  }
+</script>
+</body>
+</html>

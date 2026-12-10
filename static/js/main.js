@@ -89,6 +89,17 @@ function reloadWithSkeleton(url) {
 }
 
 // ===== 选项卡切换功能 =====
+// 首页抽屉状态 2026-12-09 起存服务端（按用户），localStorage 仅作未登录兜底。
+function saveUiPref(key, value) {
+    const payload = {};
+    payload[key] = value;
+    return fetch('/api/save_preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    }).catch(err => console.error(`保存 ${key} 失败:`, err));
+}
+
 function initTabs() {
     const tabBtns = document.querySelectorAll('.tab-btn');
     const tabContents = document.querySelectorAll('.tab-content');
@@ -97,22 +108,21 @@ function initTabs() {
 
     if (!tabBtns.length) return;
 
-    let activeTabId = 'filter';
-    const savedTab = localStorage.getItem('activeTab');
-    if (savedTab) {
-        activeTabId = savedTab;
-    }
+    // 服务端注入（app-data）为权威；未登录/极旧页面才回退 localStorage
+    const appData = document.getElementById('app-data')?.dataset || {};
+    let activeTabId = appData.activeTab || localStorage.getItem('activeTab') || 'filter';
 
     // 隐藏 = 整个区块（区块头 + 内容面板）一起收起，首页回到干净的书架。
     // 想再打开：点头部右上角「菜单」里的任一区块项（见下方 tabBtns 的 onclick）。
-    function setHidden(hidden) {
+    function setHidden(hidden, skipSave) {
         if (headerWrapper) headerWrapper.classList.toggle('hidden', hidden);
         try {
             localStorage.setItem('tabsHidden', hidden ? 'true' : 'false');
         } catch (err) { /* 隐私模式等场景写不了，忽略 */ }
+        if (!skipSave) saveUiPref('tabs_hidden', hidden);
     }
 
-    function switchTab(tabId) {
+    function switchTab(tabId, skipSave) {
         tabBtns.forEach(btn => {
             if (btn.getAttribute('data-tab') === tabId) {
                 btn.classList.add('active');
@@ -130,13 +140,19 @@ function initTabs() {
         });
 
         activeTabId = tabId;
-        localStorage.setItem('activeTab', tabId);
+        try { localStorage.setItem('activeTab', tabId); } catch (err) {}
+        if (!skipSave) saveUiPref('active_tab', tabId);
     }
 
-    // 初始：默认整块隐藏（与模板里 .tabs-header-wrapper.hidden 一致，防首屏闪烁）；
-    // 上次手动展开过（tabsHidden === 'false'）则保持展开。
-    setHidden(localStorage.getItem('tabsHidden') !== 'false');
-    switchTab(activeTabId);
+    // 初始：服务端偏好为准；未注入（未登录/极旧页面）才回退 localStorage，
+    // 默认值与模板里 .tabs-header-wrapper.hidden 一致，防首屏闪烁。
+    // 首次初始化不回写服务端（读到的就是服务端值，写了徒增请求）。
+    const hasServerPrefs = Object.prototype.hasOwnProperty.call(appData, 'activeTab');
+    const initialHidden = hasServerPrefs
+        ? appData.tabsHidden !== 'false'
+        : localStorage.getItem('tabsHidden') !== 'false';
+    setHidden(initialHidden, true);
+    switchTab(activeTabId, true);
 
     // 点菜单里的区块项 = 显示该区块 + 切到它（不再有"点同一项收起"的旧行为）
     tabBtns.forEach(function (btn) {
@@ -469,6 +485,7 @@ function gotoPage(maxPage) {
 
     const urlParams = new URLSearchParams(window.location.search);
     urlParams.set('page', page);
+    urlParams.set('_pager', '1');
 
     if (!urlParams.has('sort')) {
         urlParams.set('sort', 'title');
@@ -492,6 +509,7 @@ function initPagination(maxPage) {
 
                 const urlParams = new URLSearchParams(window.location.search);
                 urlParams.set('page', page);
+                urlParams.set('_pager', '1');
 
                 if (!urlParams.has('sort')) {
                     urlParams.set('sort', 'title');

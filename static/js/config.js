@@ -809,6 +809,7 @@ const PREF_FIELDS = {
     text: ['font_family', 'theme', 'title_font_family', 'double_quote_font_family', 'single_quote_font_family', 'bracket_font_family', 'square_bracket_font_family', 'square_bracket_1_font_family', 'hollow_bracket_font_family', 'book_font_family',
            'default_sort_by', 'default_sort_order', 'date_format'],
     bool: ['auto_save_progress', 'show_word_count', 'indent_paragraph',
+           'auto_next_page', 'auto_next_chapter',
            'body_bold', 'body_italic', 'title_bold', 'title_italic',
            'double_quote_bold', 'double_quote_italic', 'single_quote_bold', 'single_quote_italic',
            'bracket_bold', 'bracket_italic', 'square_bracket_bold', 'square_bracket_italic',

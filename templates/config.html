@@ -848,6 +848,18 @@ italic_default=False, note=None) %}
                         <input type="checkbox" id="pref_show_word_count" name="pref_show_word_count">
                         <span class="switch-track" aria-hidden="true"></span>
                     </label>
+
+                    <label class="switch" title="滚到页面底部附近自动加载本章下一页内容（无缝连读）">
+                        <span class="switch-text">{{ icon('book-open', 'sm') }} 分页内滚到底续读</span>
+                        <input type="checkbox" id="pref_auto_next_page" name="pref_auto_next_page">
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+
+                    <label class="switch" title="读完一章后自动接着加载下一章（全书读完自动停）">
+                        <span class="switch-text">{{ icon('book-open', 'sm') }} 章节也自动续读</span>
+                        <input type="checkbox" id="pref_auto_next_chapter" name="pref_auto_next_chapter">
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </label>
                 </div>
 
                 <h3>{{ icon('file', 'sm') }} 列表与显示</h3>

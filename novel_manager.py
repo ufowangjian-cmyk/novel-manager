@@ -783,6 +783,14 @@ READER_PREF_DEFAULTS = {
     'drag_scroll': True,
     # 圈选文字（与按住拖动翻页互斥）：默认关闭，开启后允许自由选词/复制
     'text_select': False,
+    # 滚到底无缝续读（2026-12-10）：
+    # auto_next_page = 分页内滚到底自动续读（章内换页），默认开
+    # auto_next_chapter = 章末也自动续读到下一章，默认关
+    'auto_next_page': True,
+    'auto_next_chapter': False,
+    # —— 首页抽屉：原存浏览器 localStorage，会随账号串号，2026-12-09 挪到服务端按用户存 ——
+    'active_tab': 'filter',        # 首页筛选抽屉当前标签
+    'tabs_hidden': True,           # 首页筛选抽屉是否收起
     # —— 分元素字体：标题 + reader-core 全部高亮类型各自可配，正文复用 font_family ——
     'title_font_family': '',            # 空 = 跟随正文（与前端下拉语义一致）
     'double_quote_font_family': '',     # 空 = 跟随正文（双引号 "「」）
@@ -803,6 +811,60 @@ READER_PREF_DEFAULTS = {
     'hollow_bracket_bold': True,   'hollow_bracket_italic': False,  # 空心括号默认 semibold→粗
     'book_bold': True,             'book_italic': False,           # 书名号默认 medium→粗
 }
+
+# 用户偏好/用户表写盘：跨进程「读最新 → 改 → 写」锁。
+# 背景：gunicorn 多 worker 各缓存一份 CONFIG，若直接改内存再整包写回，
+#       后写的 worker 会用旧副本冲掉别人刚存的偏好（2026-12-09 实测复现）。
+# 所有写 users 的入口都走这个 helper：锁内从磁盘读最新 CONFIG 再改再写，
+# 写完同步本进程内存 CONFIG，保证后续请求读到一致值。
+CONFIG_LOCK_FILE = os.path.join(DATA_DIR, 'config.json.lock')
+
+
+def mutate_users(mutator):
+    """在跨进程锁内对 CONFIG['users'] 做原子修改。
+
+    mutator(users) 接收从磁盘读到的最新 users 字典（可变），原地修改即可。
+    返回 (success, value)：success=是否成功写盘；value=mutator 的返回值。
+    用法示例：
+        def edit(users):
+            users[key]['preferences']['x'] = 1
+            return True
+        ok, _ = mutate_users(edit)
+    """
+    global CONFIG
+    with file_lock(CONFIG_LOCK_FILE, blocking=True):
+        latest = load_json_file(CONFIG_FILE, {}) or {}
+        if not isinstance(latest, dict):
+            latest = {}
+        users = latest.get('users', {}) or {}
+        if not isinstance(users, dict):
+            users = {}
+        value = mutator(users)
+        latest['users'] = users
+        if not save_json_file(CONFIG_FILE, latest):
+            return False, value
+        # 同步本进程内存副本，避免后续读请求拿到写盘前的旧值
+        CONFIG = latest
+        return True, value
+
+
+def mutate_config(mutator):
+    """在跨进程锁内对整个 CONFIG 做原子修改（custom_tags 等全局字段用）。
+
+    mutator(config) 接收从磁盘读到的最新完整配置字典（可变），原地修改即可。
+    返回 (success, value)。与 mutate_users 共用 CONFIG_LOCK_FILE，二者互斥。
+    """
+    global CONFIG
+    with file_lock(CONFIG_LOCK_FILE, blocking=True):
+        latest = load_json_file(CONFIG_FILE, {}) or {}
+        if not isinstance(latest, dict):
+            latest = {}
+        value = mutator(latest)
+        if not save_json_file(CONFIG_FILE, latest):
+            return False, value
+        CONFIG = latest
+        return True, value
+
 
 def resolve_reader_prefs(user_info=None):
     """把全局默认值与当前用户的覆盖值合并，返回最终生效的阅读偏好。
@@ -832,30 +894,44 @@ def resolve_reader_prefs(user_info=None):
 # ===================== 首页页码记忆（Docker 版）=====================
 # 记住用户最后一次停留的书架页码，下次打开首页直接落在那儿。
 # 只记「纯浏览」状态：带筛选/搜索的请求既不记录也不恢复。
-# 存在 users[key].preferences 里，跟其他偏好一起走 api_users_edit 的保留逻辑。
+#
+# 2026-12-09：从 config.json 的 users[key].preferences 挪到独立小文件
+# data/home_pages.json。原因：gunicorn 多 worker 各自缓存一份 CONFIG，
+# 任何偏好保存都会用旧副本整包覆盖 config.json，导致页码随机丢失。
+# 这里每次现读现写该文件，并用 file_lock 做跨进程「读-改-写」保护。
+#
 # 增删书会让总页数变化，所以同时记下当时的页数，恢复时按比例折算 ——
 # 只记页码的话，删掉一批书后可能直接落到最后一页。
-HOME_PAGE_KEY = 'home_page'
-HOME_PAGE_PAGES_KEY = 'home_page_pages'
+HOME_PAGE_FILE = os.path.join(DATA_DIR, 'home_pages.json')
+HOME_PAGE_LOCK_FILE = HOME_PAGE_FILE + '.lock'
 
 
-def get_saved_home_page(user_info):
+def _load_home_pages():
+    """读页码文件；不存在或损坏时返回空字典。"""
+    try:
+        data = load_json_file(HOME_PAGE_FILE, {})
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def get_saved_home_page(user_key):
     """返回 (页码, 记录时的总页数)。第 1 页视为「没记」，返回 (None, None)。"""
-    if not isinstance(user_info, dict):
+    if not user_key:
         return None, None
-    prefs = user_info.get('preferences')
-    if not isinstance(prefs, dict):
+    entry = _load_home_pages().get(user_key)
+    if not isinstance(entry, dict):
         return None, None
 
     try:
-        page = int(prefs.get(HOME_PAGE_KEY))
+        page = int(entry.get('page'))
     except (TypeError, ValueError):
         return None, None
     if page <= 1:
         return None, None
 
     try:
-        pages = int(prefs.get(HOME_PAGE_PAGES_KEY))
+        pages = int(entry.get('pages'))
     except (TypeError, ValueError):
         pages = None
     if pages is not None and pages <= 0:
@@ -863,7 +939,7 @@ def get_saved_home_page(user_info):
     return page, pages
 
 
-def resolve_home_page(page_arg, has_filter, user_info, total_pages):
+def resolve_home_page(page_arg, has_filter, user_key, total_pages):
     """决定这次显示第几页。
 
     - 显式带 page=  → 直接用它（夹到有效范围）
@@ -873,7 +949,7 @@ def resolve_home_page(page_arg, has_filter, user_info, total_pages):
     total_pages = max(1, int(total_pages or 1))
 
     if page_arg is None:
-        return _saved_home_page_clamped(user_info, total_pages) if not has_filter else 1
+        return _saved_home_page_clamped(user_key, total_pages) if not has_filter else 1
 
     try:
         page = int(page_arg)
@@ -882,8 +958,8 @@ def resolve_home_page(page_arg, has_filter, user_info, total_pages):
     return max(1, min(page, total_pages))
 
 
-def _saved_home_page_clamped(user_info, total_pages):
-    saved_page, saved_pages = get_saved_home_page(user_info)
+def _saved_home_page_clamped(user_key, total_pages):
+    saved_page, saved_pages = get_saved_home_page(user_key)
     if not saved_page:
         return 1
 
@@ -900,42 +976,34 @@ def _saved_home_page_clamped(user_info, total_pages):
 def remember_home_page(user_key, page, total_pages):
     """记住停留的页码；page<=1 表示回到第一页，顺手清掉记忆。
 
-    只有值真的变了才写 config.json —— 每次翻页都写盘没必要。
+    只有值真的变了才写盘 —— 每次翻页都写盘没必要。
+    读-改-写全程用 file_lock 跨进程保护，两个 worker 不会互相覆盖。
     """
     if not user_key:
         return
-    users = CONFIG.get('users', {}) or {}
-    info = users.get(user_key)
-    if not isinstance(info, dict):
-        return
-
-    prefs = info.get('preferences')
-    if not isinstance(prefs, dict):
-        prefs = {}
-        info['preferences'] = prefs
-
     try:
         page = int(page or 1)
     except (TypeError, ValueError):
         return
     total_pages = max(1, int(total_pages or 1))
 
-    if page <= 1:
-        if HOME_PAGE_KEY not in prefs and HOME_PAGE_PAGES_KEY not in prefs:
-            return
-        prefs.pop(HOME_PAGE_KEY, None)
-        prefs.pop(HOME_PAGE_PAGES_KEY, None)
-    else:
-        if (prefs.get(HOME_PAGE_KEY) == page
-                and prefs.get(HOME_PAGE_PAGES_KEY) == total_pages):
-            return
-        prefs[HOME_PAGE_KEY] = page
-        prefs[HOME_PAGE_PAGES_KEY] = total_pages
-
-    users[user_key] = info
-    CONFIG['users'] = users
     try:
-        save_json_file(CONFIG_FILE, CONFIG)
+        with file_lock(HOME_PAGE_LOCK_FILE, blocking=True):
+            data = _load_home_pages()
+            old = data.get(user_key)
+
+            if page <= 1:
+                if not isinstance(old, dict):
+                    return
+                data.pop(user_key, None)
+            else:
+                if (isinstance(old, dict)
+                        and old.get('page') == page
+                        and old.get('pages') == total_pages):
+                    return
+                data[user_key] = {'page': page, 'pages': total_pages}
+
+            save_json_file(HOME_PAGE_FILE, data)
     except Exception as e:
         # 记不住页码不影响这次访问
         logger.warning(f"保存首页页码失败：{e}")
@@ -2039,10 +2107,11 @@ def login():
         default_admin_password = (os.environ.get('DEFAULT_ADMIN_PASSWORD') or '').strip()
         if default_admin_password:
             key = new_user_key()
-            users = {key: {'role': 'admin', 'user_id': 'admin',
-                           'password_hash': hash_password(default_admin_password)}}
-            CONFIG['users'] = users
-            save_json_file(CONFIG_FILE, CONFIG)
+            def _init_admin(u):
+                if not u:  # 用户表确实为空才初始化，避免覆盖别人刚建的用户
+                    u[key] = {'role': 'admin', 'user_id': 'admin',
+                              'password_hash': hash_password(default_admin_password)}
+            mutate_users(_init_admin)
             has_users = True
             logger.warning("⚠️ 用户表为空，已用 DEFAULT_ADMIN_PASSWORD 初始化管理员账号")
         else:
@@ -2055,13 +2124,16 @@ def login():
 
         # 兼容手工写进 config.json 的明文密码条目：首次登录时自动升级
         if user_key is None and password and password in users:
-            legacy_info = normalize_user_info(users[password], password)
             new_key = new_user_key()
+            legacy_info = normalize_user_info(users[password], password)
             legacy_info['password_hash'] = hash_password(password)
-            users.pop(password, None)
-            users[new_key] = legacy_info
-            CONFIG['users'] = users
-            save_json_file(CONFIG_FILE, CONFIG)
+            def _upgrade(u):
+                if password in u:
+                    u.pop(password, None)
+                    u[new_key] = legacy_info
+                    return True
+                return False
+            mutate_users(_upgrade)
             migrate_record_file(password, new_key)
             user_key, user_info = new_key, legacy_info
             logger.info("🔐 检测到明文密码用户，已自动升级为哈希存储")
@@ -6431,7 +6503,7 @@ def index():
     total_pages = max(1, (total + per_page - 1) // per_page)
     # 筛选/搜索视图不参与页码记忆（用户翻的是筛选结果，不能覆盖书架位置）
     has_filter = bool(search_author or search_tag or search_site or search_text)
-    page = resolve_home_page(page_arg, has_filter, user_info, total_pages)
+    page = resolve_home_page(page_arg, has_filter, user_key, total_pages)
 
     start = (page - 1) * per_page
     end = start + per_page
@@ -6444,8 +6516,9 @@ def index():
         'pages': total_pages
     }
 
-    # 记住这次停留的页码（page=1 会顺手清掉记忆）；只记纯浏览状态
-    if not has_filter:
+    # 只有「主动翻页」（前端带 _pager=1）才更新记忆；刷新旧 URL 只显示、不抢记忆。
+    # page=1 会顺手清掉记忆；筛选状态一律不记。
+    if not has_filter and request.args.get('_pager') == '1':
         remember_home_page(user_key, page, total_pages)
 
     for novel in paginated_data:
@@ -7043,6 +7116,9 @@ def read_chapter(file_path, line_number):
 
     try:
         page = request.args.get('page', 1, type=int)
+        # 无缝翻页（AutoPager 式预加载）请求：只取内容、不写阅读进度。
+        # 否则用户还没读到就先把进度写成下一页开头，进度会虚高。
+        is_autoload = request.args.get('autoload') == '1'
 
         current_file_hash = get_file_hash(file_path)
 
@@ -7328,7 +7404,11 @@ def read_chapter(file_path, line_number):
                 'progress_ratio': progress_ratio,
                 'finished': bool(reached_the_end or prev_finished)
             }
-            save_success = save_reading_record(record)
+            # 无缝翻页预加载：不写进度（等用户真正滚到那一页再由前端上报）
+            if not is_autoload:
+                save_success = save_reading_record(record)
+            else:
+                save_success = True
 
     except Exception as e:
         print(f"❌ 读取文件失败：{str(e)}")
@@ -7354,6 +7434,18 @@ def read_chapter(file_path, line_number):
             tag=search_tag, site=search_site, sort=sort_by, order=sort_order
         )
 
+    # 翻页会跳过 is_empty 章节（"第二部"这类纯分隔标题）。
+    # 把被跳过的标题传给前端，自动续读跨章时插一行提示，避免悄无声息跳过。
+    skipped_empty_titles = []
+    if next_chapter is not None and all_chapters:
+        try:
+            n_idx = next(i for i, c in enumerate(all_chapters) if c is next_chapter)
+            start = max(0, chapter_index + 1)
+            skipped_empty_titles = [c.get('text', '') for c in all_chapters[start:n_idx]
+                                    if c.get('is_empty')]
+        except StopIteration:
+            pass
+
     return render_template('read_chapter.html',
         title=base_info['title'],
         author=base_info['author'],
@@ -7371,6 +7463,11 @@ def read_chapter(file_path, line_number):
         total_pages=total_pages,
         prev_page=prev_page,
         next_page=next_page,
+        # 无缝续读跨章时的进度上报用（让后端按新章算进度，不是旧章）
+        chapter_index=chapter_index,
+        total_chapters=total_chapters,
+        # 跨章时被跳过的空章节标题（"第二部"等），供自动续读插提示
+        skipped_empty=skipped_empty_titles,
         file_size=file_size,
         save_success=save_success,
         user_prefs=user_prefs,
@@ -7862,6 +7959,18 @@ def save_config_api():
         if not isinstance(new_config, dict):
             return jsonify({'success': False, 'message': '数据格式错误'})
 
+        with file_lock(CONFIG_LOCK_FILE, blocking=True):
+            return _save_config_locked(new_config)
+    except Exception as e:
+        logger.error(f"❌ 保存配置失败: {e}")
+        traceback.print_exc()
+        return jsonify({'success': False, 'message': str(e)})
+
+
+def _save_config_locked(new_config):
+    """save_config_api 的锁内实现：读最新 → 校验 → 写 → 同步内存。"""
+    global CONFIG
+    try:
         current_config = load_json_file(CONFIG_FILE, {}) or {}
         if not isinstance(current_config.get('users'), dict):
             current_config['users'] = {}
@@ -7875,14 +7984,18 @@ def save_config_api():
                     continue
                 if len(new_password) < 4:
                     return jsonify({'success': False, 'message': '密码长度至少4位'})
-                user_key, user_info = get_current_user_info()
-                if not user_key or not user_info:
+                user_key = current_user_key()
+                if not user_key:
+                    return jsonify({'success': False, 'message': '登录状态已失效，请重新登录'}), 401
+                # 用磁盘最新值，避免拿 worker 内存旧 user_info 覆盖别人刚改的偏好
+                fresh_info = current_config['users'].get(user_key)
+                if not isinstance(fresh_info, dict):
                     return jsonify({'success': False, 'message': '登录状态已失效，请重新登录'}), 401
                 if password_used_by_others(new_password, exclude_key=user_key):
                     return jsonify({'success': False, 'message': '该密码已被其它用户使用，请更换'})
-                user_info['password_hash'] = hash_password(new_password)
-                current_config['users'][user_key] = user_info
-                session['user_name'] = f"{user_info.get('user_id', '用户')}（{'管理员' if user_info.get('role') == 'admin' else '普通用户'}）"
+                fresh_info['password_hash'] = hash_password(new_password)
+                current_config['users'][user_key] = fresh_info
+                session['user_name'] = f"{fresh_info.get('user_id', '用户')}（{'管理员' if fresh_info.get('role') == 'admin' else '普通用户'}）"
                 continue
 
             if key not in CONFIG_SAVE_WHITELIST:
@@ -8021,12 +8134,15 @@ def api_tag_add():
     if len(tag) > 20:
         return jsonify({'success': False, 'message': '标签名称不能超过20个字符'})
 
-    custom_tags = CONFIG.get('custom_tags', [])
-    if tag not in custom_tags:
-        custom_tags.append(tag)
-        CONFIG['custom_tags'] = custom_tags
-        save_json_file(CONFIG_FILE, CONFIG)
+    def _apply(cfg):
+        tags = cfg.get('custom_tags', [])
+        if not isinstance(tags, list):
+            tags = []
+        if tag not in tags:
+            tags.append(tag)
+        cfg['custom_tags'] = tags
 
+    mutate_config(_apply)
     return jsonify({'success': True})
 
 #=================== 编辑标签 API ====================
@@ -8048,15 +8164,18 @@ def api_tag_edit():
                 novel['tags'] = ','.join(tags)
                 count += 1
 
-    custom_tags = CONFIG.get('custom_tags', [])
-    if old_name in custom_tags:
-        custom_tags.remove(old_name)
-        if new_name not in custom_tags:
-            custom_tags.append(new_name)
-        CONFIG['custom_tags'] = custom_tags
+    def _apply(cfg):
+        tags = cfg.get('custom_tags', [])
+        if not isinstance(tags, list):
+            tags = []
+        if old_name in tags:
+            tags.remove(old_name)
+            if new_name not in tags:
+                tags.append(new_name)
+        cfg['custom_tags'] = tags
 
     save_cache()
-    save_json_file(CONFIG_FILE, CONFIG)
+    mutate_config(_apply)
     invalidate_filter_cache()
 
     return jsonify({'success': True, 'count': count})
@@ -8078,13 +8197,16 @@ def api_tag_delete():
                 novel['tags'] = ','.join(tags) if tags else '无'
                 count += 1
 
-    custom_tags = CONFIG.get('custom_tags', [])
-    if tag in custom_tags:
-        custom_tags.remove(tag)
-        CONFIG['custom_tags'] = custom_tags
+    def _apply(cfg):
+        tags = cfg.get('custom_tags', [])
+        if not isinstance(tags, list):
+            tags = []
+        if tag in tags:
+            tags.remove(tag)
+        cfg['custom_tags'] = tags
 
     save_cache()
-    save_json_file(CONFIG_FILE, CONFIG)
+    mutate_config(_apply)
     invalidate_filter_cache()
 
     return jsonify({'success': True, 'count': count})
@@ -8157,13 +8279,12 @@ def api_tag_import():
     data = request.get_json(silent=True) or {}
 
     if 'custom_tags' in data and isinstance(data['custom_tags'], list):
-        CONFIG['custom_tags'] = data['custom_tags']
+        mutate_config(lambda cfg: cfg.__setitem__('custom_tags', data['custom_tags']))
 
     if 'tag_implications' in data and isinstance(data['tag_implications'], dict):
         global TAG_IMPLICATIONS
         TAG_IMPLICATIONS = data['tag_implications']
 
-    save_json_file(CONFIG_FILE, CONFIG)
     save_tag_rules_file()
     invalidate_filter_cache()
     return jsonify({'success': True})
@@ -8179,9 +8300,8 @@ def api_tag_reset():
     }
     TAG_IMPLICATIONS = default_implications
 
-    CONFIG['custom_tags'] = []
+    mutate_config(lambda cfg: cfg.__setitem__('custom_tags', []))
 
-    save_json_file(CONFIG_FILE, CONFIG)
     save_tag_rules_file()
     invalidate_filter_cache()
     return jsonify({'success': True})
@@ -8801,15 +8921,29 @@ def api_users_add():
             return jsonify({'success': False, 'message': f'显示名称 "{user_id}" 已存在'})
 
     key = new_user_key()
-    users[key] = {
-        'role': role,
-        'user_id': user_id,
-        'password_hash': hash_password(password),
-        # 新用户直接分配头像 seed，省得第一次打开首页才懒生成
-        'avatar': {'seed': random.randint(1, 999999)},
-    }
-    CONFIG['users'] = users
-    save_json_file(CONFIG_FILE, CONFIG)
+
+    def _apply(users):
+        # 锁内再查重一次，避免并发下重复 key/同名/同密码
+        if password_used_by_others(password):
+            return 'password'
+        if any(normalize_user_info(v, '').get('user_id') == user_id for v in users.values()):
+            return 'user_id'
+        users[key] = {
+            'role': role,
+            'user_id': user_id,
+            'password_hash': hash_password(password),
+            # 新用户直接分配头像 seed，省得第一次打开首页才懒生成
+            'avatar': {'seed': random.randint(1, 999999)},
+        }
+        return None
+
+    ok, conflict = mutate_users(_apply)
+    if conflict == 'password':
+        return jsonify({'success': False, 'message': '该密码已被其它用户使用，请更换'})
+    if conflict == 'user_id':
+        return jsonify({'success': False, 'message': f'显示名称 "{user_id}" 已存在'})
+    if not ok:
+        return jsonify({'success': False, 'message': '保存失败，请重试'}), 500
     save_json_file(get_user_record_file(key), {})
 
     logger.info(f"✅ 用户已添加: {user_id} -> {role} (key={key})")
@@ -8863,25 +8997,38 @@ def api_users_edit():
     if new_password and password_used_by_others(new_password, exclude_key=user_key):
         return jsonify({'success': False, 'message': '该密码已被其它用户使用，请更换'})
 
-    old_info = normalize_user_info(users[user_key], user_key)
-    new_info = {
-        'role': role,
-        'user_id': user_id,
-    }
-    if keep_preferences and old_info.get('preferences'):
-        new_info['preferences'] = old_info['preferences']
-    # 头像：优先用新选中的，否则沿用旧的（老用户可能还没有，交给懒生成）
-    if avatar_seed is not None:
-        new_info['avatar'] = {'seed': avatar_seed}
-    elif isinstance(old_info.get('avatar'), dict):
-        new_info['avatar'] = old_info['avatar']
-    new_info['password_hash'] = old_info.get('password_hash')
-    if new_password:
-        new_info['password_hash'] = hash_password(new_password)
+    def _apply(users):
+        # 锁内重新校验用户存在与管理员数量，避免并发下状态已变
+        if user_key not in users:
+            return False
+        if role != 'admin':
+            admins = [k for k, v in users.items()
+                      if normalize_user_info(v, k).get('role') == 'admin']
+            if user_key in admins and len(admins) <= 1:
+                return False
+        old_info = normalize_user_info(users[user_key], user_key)
+        new_info = {
+            'role': role,
+            'user_id': user_id,
+        }
+        if keep_preferences and old_info.get('preferences'):
+            new_info['preferences'] = old_info['preferences']
+        # 头像：优先用新选中的，否则沿用旧的（老用户可能还没有，交给懒生成）
+        if avatar_seed is not None:
+            new_info['avatar'] = {'seed': avatar_seed}
+        elif isinstance(old_info.get('avatar'), dict):
+            new_info['avatar'] = old_info['avatar']
+        new_info['password_hash'] = old_info.get('password_hash')
+        if new_password:
+            new_info['password_hash'] = hash_password(new_password)
+        users[user_key] = new_info
+        return True
 
-    users[user_key] = new_info
-    CONFIG['users'] = users
-    save_json_file(CONFIG_FILE, CONFIG)
+    ok, applied = mutate_users(_apply)
+    if not applied:
+        return jsonify({'success': False, 'message': '用户不存在或不能取消最后一个管理员'}), 400
+    if not ok:
+        return jsonify({'success': False, 'message': '保存失败，请重试'}), 500
 
     if user_key == current_user_key():
         session['user_role'] = role
@@ -8923,13 +9070,93 @@ def api_users_delete():
     except OSError as e:
         logger.warning(f"删除记录文件失败: {e}")
 
+    # 清理首页页码记忆（home_pages.json 按 user_key 存，删用户时一并移除，避免孤儿条目）
+    try:
+        with file_lock(HOME_PAGE_LOCK_FILE, blocking=True):
+            home_pages = _load_home_pages()
+            if user_key in home_pages:
+                home_pages.pop(user_key, None)
+                save_json_file(HOME_PAGE_FILE, home_pages)
+    except Exception as e:
+        logger.warning(f"删除首页页码记忆失败: {e}")
+
     display_name = info.get('user_id', user_key)
-    del users[user_key]
-    CONFIG['users'] = users
-    save_json_file(CONFIG_FILE, CONFIG)
+
+    def _apply(users):
+        # 锁内复查：用户可能已被并发删掉 / 最后一个管理员不能删
+        if user_key not in users:
+            return False
+        admins = [k for k, v in users.items()
+                  if normalize_user_info(v, k).get('role') == 'admin']
+        if user_key in admins and len(admins) <= 1:
+            return False
+        users.pop(user_key, None)
+        return True
+
+    ok, applied = mutate_users(_apply)
+    if not applied:
+        return jsonify({'success': False, 'message': '用户不存在或不能删除最后一个管理员'})
+    if not ok:
+        return jsonify({'success': False, 'message': '保存失败，请重试'}), 500
 
     logger.info(f"✅ 用户已删除: {display_name}")
     return jsonify({'success': True})
+
+#=================== 无缝翻页：上报真实阅读到的页码 ====================
+@app.route('/api/report_reading_page', methods=['POST'])
+def api_report_reading_page():
+    """无缝翻页（AutoPager 式）用：用户真正读到某页时上报页码。
+
+    预加载的页用 autoload=1 跳过写入，避免进度虚高；用户滚到哪页，
+    前端就把那页的 page 报上来，后端据此更新已有记录的页码与进度比例。
+    只更新 page / progress_ratio / timestamp，不动其它字段。
+    """
+    if not is_authenticated():
+        return jsonify({'success': False}), 401
+    data = request.get_json(silent=True) or {}
+    file_path = resolve_novel_path((data.get('file_path') or '').strip())
+    try:
+        page = int(data.get('page') or 1)
+    except (TypeError, ValueError):
+        page = 1
+    if page < 1:
+        page = 1
+    if not file_path:
+        return jsonify({'success': False, 'message': '路径无效'}), 400
+
+    work_id, record = resolve_record_by_path(file_path)
+    if not work_id or not isinstance(record, dict):
+        # 还没有阅读记录（用户直接滚着看了，没经过正常翻页），忽略即可
+        return jsonify({'success': True, 'updated': False})
+
+    # 跨章续读时，前端上报新页的章节信息；缺省时沿用记录里的旧值
+    def _opt_int(key, fallback):
+        if data.get(key) is None:
+            return fallback
+        try:
+            return int(data.get(key))
+        except (TypeError, ValueError):
+            return fallback
+
+    total_pages = _opt_int('total_pages', record.get('total_pages'))
+    chapter_index = _opt_int('chapter_index', record.get('chapter_index'))
+    total_chapters = _opt_int('total_chapters', record.get('total_chapters'))
+    record['page'] = page
+    record['total_pages'] = total_pages
+    record['chapter_index'] = chapter_index
+    record['total_chapters'] = total_chapters
+    record['timestamp'] = time.time()
+    ratio = compute_progress_ratio(chapter_index, total_chapters, page, total_pages)
+    if ratio is not None:
+        record['progress_ratio'] = ratio
+    # finished 只在「最后一章的最后一页」才置真：
+    # 章内续读到章末不能标已读，否则无缝翻到下一章时进度条会先跳 100% 再退回去。
+    at_last_chapter = (chapter_index is None or total_chapters is None
+                       or chapter_index >= total_chapters - 1)
+    if total_pages and page >= int(total_pages) and at_last_chapter:
+        record['finished'] = True
+    save_reading_record(record)
+    return jsonify({'success': True, 'updated': True, 'page': page})
 
 #=================== 获取当前用户偏好 API ====================
 @app.route('/api/get_preferences')
@@ -8973,6 +9200,10 @@ def api_save_preferences():
         'indent_paragraph', 'paragraph_spacing',
         'reader_theme',
         'drag_scroll', 'text_select',
+        # 滚到底无缝续读开关
+        'auto_next_page', 'auto_next_chapter',
+        # 首页抽屉状态（服务端按用户存，替代 localStorage）
+        'active_tab', 'tabs_hidden',
         'gallery_min_images',
         # 列表与显示（列表排序 / 分页 / 日期格式等，2026-10-19 开放给普通用户）
         'default_sort_by', 'default_sort_order',
@@ -8993,32 +9224,37 @@ def api_save_preferences():
     if not prefs_to_save:
         return jsonify({'success': False, 'message': '没有可保存的偏好字段'})
 
-    users = CONFIG.get('users', {}) or {}
-    if user_key not in users:
-        return jsonify({'success': False, 'message': '用户不存在'}), 404
-
-    prefs = user_info.get('preferences', {}) or {}
-
     # 传空字符串 = 「恢复为跟随全局默认」，把该键从个人覆盖里删掉，
     # 而不是存一个空值（否则 resolve_reader_prefs 会拿到无意义的字符串）
-    cleared_keys = []
-    for k, v in prefs_to_save.items():
-        if isinstance(v, str) and v.strip() == '':
-            cleared_keys.append(k)
-            prefs.pop(k, None)
+    cleared_keys = [k for k, v in prefs_to_save.items()
+                    if isinstance(v, str) and v.strip() == '']
 
     effective = {k: v for k, v in prefs_to_save.items() if k not in cleared_keys}
-    prefs.update(effective)
-    user_info['preferences'] = prefs
-    users[user_key] = user_info
 
-    CONFIG['users'] = users
-    save_json_file(CONFIG_FILE, CONFIG)
+    def _apply(users):
+        info = users.get(user_key)
+        if not isinstance(info, dict):
+            return None
+        prefs = info.get('preferences', {}) or {}
+        if not isinstance(prefs, dict):
+            prefs = {}
+        for k in cleared_keys:
+            prefs.pop(k, None)
+        prefs.update(effective)
+        info['preferences'] = prefs
+        users[user_key] = info
+        return prefs
+
+    ok, final_prefs = mutate_users(_apply)
+    if final_prefs is None:
+        return jsonify({'success': False, 'message': '用户不存在'}), 404
+    if not ok:
+        return jsonify({'success': False, 'message': '保存失败，请重试'}), 500
 
     logger.debug(
         f"💾 用户偏好已更新: 设置 {list(effective.keys())} / 清除 {cleared_keys} -> {user_key}"
     )
-    return jsonify({'success': True, 'preferences': prefs})
+    return jsonify({'success': True, 'preferences': final_prefs})
 
 #=================== 管理员清除所有用户的阅读记录 ====================
 @app.route('/admin/clear_all_records', methods=['POST'])

@@ -5,7 +5,9 @@
 {% block head_extra %}
 {# data-font-family：当前用户生效的正文字体（全局默认 ← 用户偏好），供下方字体预热使用 #}
 <meta id="app-data" data-pagination-pages="{{ pagination.pages }}"
-        data-font-family="{{ user_prefs.font_family | e }}">
+        data-font-family="{{ user_prefs.font_family | e }}"
+        data-active-tab="{{ user_prefs.active_tab | e }}"
+        data-tabs-hidden="{{ 'true' if user_prefs.tabs_hidden else 'false' }}">
 {% endblock %}
 
 {% from "_icons.html" import icon %}
@@ -963,6 +965,31 @@ main.js 顶层的 GROUP_META 在脚本加载时就会调用 icon()，
         // 公共初始化（主题 + 轮播）
         initPage();
 
+        // 全局同步：给分页链接打「主动翻页」标记，只有这种请求才更新服务端记忆。
+        // 刷新旧地址栏里的 ?page=N 只显示那一页、不抢记忆；随后抹掉地址栏的 page。
+        // 带筛选条件时保留 page，否则筛选结果刷新会掉回第 1 页。
+        try {
+            document.querySelectorAll('a[href*="?page="]').forEach(function (a) {
+                const href = a.getAttribute('href') || '';
+                if (href.indexOf('_pager=') === -1) {
+                    a.setAttribute('href', href + '&_pager=1');
+                }
+            });
+            const cleanUrl = new URL(window.location.href);
+            const hasFilter = ['search', 'author', 'tag', 'site']
+                .some(k => (cleanUrl.searchParams.get(k) || '').trim() !== '');
+            const stalePager = !hasFilter && cleanUrl.searchParams.has('page')
+                && !cleanUrl.searchParams.has('_pager');
+            cleanUrl.searchParams.delete('_pager');
+            if (!hasFilter) cleanUrl.searchParams.delete('page');
+            if (stalePager) {
+                // 旧地址栏页码：直接重载干净 URL，立刻落回服务端记忆页，避免先显示旧页再跳
+                window.location.replace(cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+            } else {
+                window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+            }
+        } catch (e) { /* URL API 不可用时忽略 */ }
+
         // 初始化分页
         if (typeof initPagination === 'function') {
             initPagination(window.paginationPages);
@@ -1078,6 +1105,7 @@ main.js 顶层的 GROUP_META 在脚本加载时就会调用 icon()，
                     // 获取当前 URL 的所有参数
                     const urlParams = new URLSearchParams(window.location.search);
                     urlParams.set('page', page);
+                    urlParams.set('_pager', '1');
 
                     // 重新跳转
                     window.location.href = '?' + urlParams.toString();

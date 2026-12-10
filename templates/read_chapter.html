@@ -5,12 +5,21 @@
 {% block viewport %}width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes{% endblock %}
 {% block body_class %}page-reader{% endblock %}
 {% block page_css %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/reader.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer-tweak.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reader.css') }}?v={{ css_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer.min.css') }}?v={{ css_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/viewer-tweak.css') }}?v={{ css_version }}">
 {% endblock %}
 {% block head_extra %}
 <meta id="app-data" 
+        data-file-path="{{ file_path | e }}"
+        data-page="{{ page }}"
+        data-total-pages="{{ total_pages }}"
+        data-auto-next-page="{{ 'true' if (user_prefs.auto_next_page is not defined or user_prefs.auto_next_page) else 'false' }}"
+        data-auto-next-chapter="{{ 'true' if user_prefs.auto_next_chapter else 'false' }}"
+        data-has-content="{{ 'true' if has_content else 'false' }}"
+        data-skipped-empty="{{ skipped_empty | join('|') }}"
+        data-chapter-index="{{ chapter_index if chapter_index is not none else '' }}"
+        data-total-chapters="{{ total_chapters or 0 }}"
         data-total-lines="{{ total_lines }}"
         data-current-line="{{ current_chapter.line_number if current_chapter else 0 }}"
         data-save-success="{{ 'true' if save_success is defined and save_success else 'false' }}"
@@ -390,6 +399,21 @@
                         aria-checked="{{ 'true' if user_prefs.text_select else 'false' }}"
                         onclick="toggleTextSelect(this)"></button>
                 </div>
+                {# ---- 滚到底无缝续读（2026-12-10）---- #}
+                <div class="set-row set-toggle">
+                    <span class="set-lab2">分页内滚到底续读</span>
+                    <button type="button" class="set-switch{% if user_prefs.auto_next_page is not defined or user_prefs.auto_next_page %} on{% endif %}" id="setAutoNextPage"
+                        role="switch" aria-label="分页内滚到底续读"
+                        aria-checked="{{ 'true' if (user_prefs.auto_next_page is not defined or user_prefs.auto_next_page) else 'false' }}"
+                        onclick="toggleAutoNextPage(this)"></button>
+                </div>
+                <div class="set-row set-toggle">
+                    <span class="set-lab2">章节也自动续读</span>
+                    <button type="button" class="set-switch{% if user_prefs.auto_next_chapter %} on{% endif %}" id="setAutoNextChapter"
+                        role="switch" aria-label="章节也自动续读"
+                        aria-checked="{{ 'true' if user_prefs.auto_next_chapter else 'false' }}"
+                        onclick="toggleAutoNextChapter(this)"></button>
+                </div>
                 {# ---- 朗读（开关已移到顶栏，这里只留语速/音调）---- #}
                 <div class="set-row set-row--speech">
                     <div class="set-lab">朗读</div>
@@ -434,6 +458,8 @@
                 {% endif %}
                 {% endfor %}
         </div>
+        {# 无缝续读：加载中 / 到底提示条（默认隐藏，由 autopager.js 控制）#}
+        <div class="autoload-status" id="autoloadStatus" hidden></div>
         {% if not has_content %}
         <div style="text-align: center; padding: 40px 20px;">
             <img src="{{ url_for('static', filename='images/header-bg-' + range(1, 51)|random|string + '.webp') }}"
@@ -521,15 +547,16 @@
     <!-- 替换原有的 reader.js 引用 -->
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/common.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-core.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-viewer.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-ui.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-init.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-search.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/reader-toc.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/reader/haptic.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/viewer.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-core.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-viewer.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-ui.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-init.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-search.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/reader-toc.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/haptic.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/reader/autopager.js') }}?v={{ css_version }}"></script>
+    <script src="{{ url_for('static', filename='js/viewer.min.js') }}?v={{ css_version }}"></script>
     <script>
         // ===== 传递全局变量 =====
         // ===== 页面加载初始化 =====
@@ -653,19 +680,15 @@
             if (typeof initTocDrawer === 'function') {
                 initTocDrawer();
             }
-            // 14. 翻页震动
-            if (typeof initHaptic === 'function') {
-                initHaptic();
-            }
-            // 15. 阅读设置抽屉 + 背景主题（reader-ui.js）
+            // 14. 阅读设置抽屉 + 背景主题（reader-ui.js）
             if (typeof initSetDrawer === 'function') {
                 initSetDrawer();
             }
-            // 16. 沉浸模式 + 浮动跳转按钮（reader-ui.js）
+            // 15. 沉浸模式 + 浮动跳转按钮（reader-ui.js）
             if (typeof initImmersive === 'function') {
                 initImmersive();
             }
-            // 17. 按住拖动翻页（抓手手势，reader-ui.js）
+            // 16. 按住拖动翻页（抓手手势，reader-ui.js）
             // 放在 initImmersive 之后：两者都监听 contentWrapper，
             // 先建沉浸模式再叠加拖拽更符合阅读器现有约定。
             if (typeof initDragScroll === 'function') {
