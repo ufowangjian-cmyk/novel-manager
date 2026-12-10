@@ -584,55 +584,20 @@
             if (typeof loadEmojiMapping === 'function') {
                 await loadEmojiMapping();
             }
-            // ===== 5. 先转换内容 =====
+            // ===== 5. 转换内容（统一走 reader-core.js 的 in-place 增量版）=====
+            // 与无缝续读共用同一个转换实现：逐行就地转换 + data-converted 标记，
+            // 首屏全量转换并打标记后，续读追加只转换新行，旧行永不重碰。
             const readingContent = document.getElementById('readingContent');
-            if (readingContent) {
-                const lines = readingContent.querySelectorAll('.content-line');
-                let convertedCount = 0;
-                lines.forEach(line => {
-                    let text = line.innerHTML;
-                    let originalText = text;
-                    // 5.1 转换图片
-                    if (typeof convertLocalImages === 'function') {
-                        text = convertLocalImages(text);
-                    }
-                    // 5.2 转换视频
-                    if (typeof convertLocalVideos === 'function') {
-                        text = convertLocalVideos(text);
-                    }
-                    // 5.3 转换音频
-                    if (typeof convertLocalAudios === 'function') {
-                        text = convertLocalAudios(text);
-                    }
-                    // 5.4 🔥 转换链接（新增）
-                    if (typeof convertImageLinks === 'function') {
-                        text = convertImageLinks(text);
-                    }
-                    // 5.5 转换表情
-                    if (typeof convertTextEmoji === 'function') {
-                        text = convertTextEmoji(text);
-                    }
-                    // 5.6 高亮
-                    if (typeof highlightQuotesAndBrackets === 'function') {
-                        text = highlightQuotesAndBrackets(text);
-                    }
-                    // 5.7 完结标记
-                    if (typeof convertEndingMark === 'function') {
-                        text = convertEndingMark(text);
-                    }
-                    if (text !== originalText) {
-                        line.innerHTML = text;
-                        convertedCount++;
-                    }
-                });
+            if (typeof convertAllTextEmoji === 'function') {
+                convertAllTextEmoji();
+            }
 
-                // ===== 5.5 连续配图合并为画廊（reader-core.js）=====
-                // 必须在第 7 步 initViewerJS() 之前：Viewer 按 DOM 顺序收集图片，
-                // 分组只搬节点、不改顺序，灯箱里的上一张/下一张仍然正确。
+            // ===== 5.5 连续配图合并为画廊（reader-core.js）=====
+            // 必须在第 7 步 initViewerJS() 之前：Viewer 按 DOM 顺序收集图片，
+            // 分组只搬节点、不改顺序，灯箱里的上一张/下一张仍然正确。
+            if (readingContent && typeof groupConsecutiveImages === 'function') {
                 const galleryMin = parseInt(document.getElementById('app-data')?.dataset.galleryMin, 10);
-                if (typeof groupConsecutiveImages === 'function') {
-                    groupConsecutiveImages(readingContent, galleryMin);
-                }
+                groupConsecutiveImages(readingContent, galleryMin);
             }
             // ===== 6. 章节标题美化（放在转换之后）=====
             if (typeof styleChapterTitles === 'function') {

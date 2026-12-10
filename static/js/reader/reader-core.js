@@ -871,129 +871,43 @@
         return text;
     }
 
-    // ==================== 图片、表情、链接转换、高亮（完整版）====================
-    // 转换所有内容（完整版）
+    // ==================== 图片、表情、链接转换、高亮（in-place 增量版）====================
+    // 2026-12-10 重构：由「全量重建容器」改为「逐行就地转换」，与本机版、首屏内联转换统一为同一架构：
+    //   1. 只转换没有 data-converted 标记的 .content-line，转换完打标记 → 天然增量；
+    //      旧行永不重碰 → 不再需要"已转换保护"白名单，视频/音频行不会再被洗掉；
+    //   2. 不重建容器 → 章节分隔装饰、提示行、empty-line、video 播放状态全部天然保留；
+    //   3. 转换链顺序与首屏内联、本机版完全一致。
+    // 标记时机：本函数标记「转换过的行」；styleChapterTitles 之后的标题/分隔行同样带着
+    // 本函数打的标记（转换先于美化），不会被二次转换。
     function convertAllTextEmoji() {
         const readingContent = document.getElementById('readingContent');
-        // 遍历全部子元素：正文行走转换重建；无缝续读的章节分隔装饰/提示行
-        // 不是 .content-line，若不在此处保留会被 innerHTML 重建整个抹掉
-        // （跨章分隔装饰在"加载下一页"时消失的根因，2026-12-10 修）
-        const allEls = Array.from(readingContent ? readingContent.children : []);
+        if (!readingContent) return;
 
-        if (!readingContent || allEls.length === 0) return;
+        const lines = readingContent.querySelectorAll('.content-line:not([data-converted])');
+        if (lines.length === 0) return;
 
-
-        const startTime = Date.now();
-        const container = document.createElement('div');
-        let convertedCount = 0;
-
-        allEls.forEach(line => {
-            if (!line.classList.contains('content-line')) {
-                if (line.classList.contains('autoload-chapter-divider') ||
-                    line.classList.contains('autoload-chapter-blank')) {
-                    container.appendChild(line);   // 原样保留位置
-                }
-                return;
-            }
-
-            const newLine = document.createElement('div');
-            newLine.className = line.className;
-
+        lines.forEach(line => {
+            // 分隔符行（已被 styleChapterTitles 处理过）：无可转换文本，只补标记
             if (line.hasAttribute('data-type')) {
-                newLine.setAttribute('data-type', line.getAttribute('data-type'));
-            }
-
-            // ===== 关键修复：如果已有转换内容（图片、链接、高亮、表情），直接保留 =====
-            if (line.querySelector('a[data-converted="true"], .inline-image, .local-image-figure, .custom-emoji, .highlight-quote-double, .highlight-quote-single, .highlight-bracket, .highlight-square-bracket, .highlight-book')) {
-                newLine.innerHTML = line.innerHTML;
-                container.appendChild(newLine);
+                line.dataset.converted = '1';
                 return;
             }
 
-            const originalText = line.textContent;
-            let convertedText = originalText;
+            let text = line.innerHTML;
+            const originalText = text;
 
-            // ===== 第一步：先处理本地媒体（图片、视频、音频）=====
-            let mediaPlaceholders = [];
+            // 转换链：本地媒体 → 链接 → 表情 → 高亮 → 完结标记（与首屏内联、本机版完全同序）
+            if (typeof convertLocalImages === 'function') text = convertLocalImages(text);
+            if (typeof convertLocalVideos === 'function') text = convertLocalVideos(text);
+            if (typeof convertLocalAudios === 'function') text = convertLocalAudios(text);
+            if (typeof convertImageLinks === 'function') text = convertImageLinks(text);
+            if (typeof convertTextEmoji === 'function') text = convertTextEmoji(text);
+            if (typeof highlightQuotesAndBrackets === 'function') text = highlightQuotesAndBrackets(text);
+            if (typeof convertEndingMark === 'function') text = convertEndingMark(text);
 
-            // 处理本地图片
-            convertedText = convertedText.replace(/\[(img|图|image)[：:]\s*([^\s\]]+)(?:\s+([^\]]*))?\]/gi, (match, type, imageName, params) => {
-                if (!currentNovelImagePath) {
-                    return `<span class="local-image-missing" title="未找到配图文件夹">${icon('camera', 'sm')} [${imageName}]</span>`;
-                }
-                const styleParams = parseImageParams(params);
-                const html = createLocalImageElement(currentNovelImagePath, imageName, styleParams, match);
-                const placeholder = `__MEDIA_${mediaPlaceholders.length}__`;
-                mediaPlaceholders.push(html);
-                return placeholder;
-            });
-
-            // 处理本地视频
-            convertedText = convertedText.replace(/\[(video|vid|视频)[：:]\s*([^\s\]]+)(?:\s+([^\]]*))?\]/gi, (match, type, videoName, params) => {
-                if (!currentNovelImagePath) {
-                    return `<span class="local-video-missing">${icon('film', 'sm')} [${videoName}]</span>`;
-                }
-                const styleParams = parseVideoParams(params);
-                const html = createLocalVideoElement(currentNovelImagePath, videoName, styleParams);
-                const placeholder = `__MEDIA_${mediaPlaceholders.length}__`;
-                mediaPlaceholders.push(html);
-                return placeholder;
-            });
-
-            // 处理本地音频
-            convertedText = convertedText.replace(/\[(audio|aud|音乐|音频)[：:]\s*([^\s\]]+)(?:\s+([^\]]*))?\]/gi, (match, type, audioName, params) => {
-                if (!currentNovelImagePath) {
-                    return `<span class="local-audio-missing">${icon('music', 'sm')} [${audioName}]</span>`;
-                }
-                const styleParams = parseAudioParams(params);
-                const html = createLocalAudioElement(currentNovelImagePath, audioName, styleParams);
-                const placeholder = `__MEDIA_${mediaPlaceholders.length}__`;
-                mediaPlaceholders.push(html);
-                return placeholder;
-            });
-
-            // ===== 第二步：处理其他文本转换 =====
-            convertedText = convertImageLinks(convertedText);
-            convertedText = convertEndingMark(convertedText);
-            convertedText = highlightQuotesAndBrackets(convertedText);
-            convertedText = convertTextEmoji(convertedText);
-
-            // ===== 第三步：还原媒体占位符 =====
-            mediaPlaceholders.forEach((html, index) => {
-                convertedText = convertedText.replace(`__MEDIA_${index}__`, html);
-            });
-
-            // ===== 第四步：如果有变化才更新 =====
-            if (originalText !== convertedText) {
-                convertedCount++;
-            }
-            newLine.innerHTML = convertedText;
-            container.appendChild(newLine);
+            if (text !== originalText) line.innerHTML = text;
+            line.dataset.converted = '1';
         });
-
-        readingContent.innerHTML = container.innerHTML;
-
-        // 清理图片行多余的空白节点
-        setTimeout(() => {
-            const content = document.getElementById('readingContent');
-            const lines = content.querySelectorAll('.content-line');
-            lines.forEach(line => {
-                const hasImage = line.querySelector('.image-wrapper, .local-image-figure');
-                if (hasImage) {
-                    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-                    const nodesToRemove = [];
-                    while (walker.nextNode()) {
-                        if (walker.currentNode.textContent.trim() === '') {
-                            nodesToRemove.push(walker.currentNode);
-                        }
-                    }
-                    nodesToRemove.forEach(node => node.remove());
-                    line.style.lineHeight = 'normal';
-                    line.style.textIndent = '0';
-                    line.style.marginBottom = '2px';
-                }
-            });
-        }, 50);
     }
 
     // ==================== 连续配图 → 画廊 ====================
