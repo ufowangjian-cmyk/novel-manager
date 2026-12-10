@@ -5494,3 +5494,16 @@ body.dark-mode .alias-pop .alias-pop-link:hover {
         border-bottom: none;
     }
 }
+
+/* ===== 搜索/筛选激活时收起三个选项卡区块（2026-12-10，全端生效）=====
+   快捷搜索或筛选生效时（页面渲染 .filter-notice 提示条），隐藏
+   随机推荐 / 最近阅读 / 扫描管理三个选项卡（按钮+内容），筛选区块保留，
+   让注意力集中在搜索结果上；点「返回列表」后页面无 .filter-notice，自动恢复。 */
+body:has(.filter-notice) .tab-btn[data-tab="recent"],
+body:has(.filter-notice) .tab-btn[data-tab="scan"],
+body:has(.filter-notice) .tab-btn[data-tab="random"],
+body:has(.filter-notice) #tab-recent,
+body:has(.filter-notice) #tab-scan,
+body:has(.filter-notice) #tab-random {
+  display: none !important;
+}
