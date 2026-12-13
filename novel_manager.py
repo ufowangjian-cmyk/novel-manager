@@ -2608,6 +2608,8 @@ def pick_cover_initial(title, fallback='书'):
 # 图片即自动成为该书封面，优先级最高。跟着书库走（可备份/随书迁移），SMB 直接
 # 丢图，用户可完全自管 —— 取代了原先 data/covers_manual 的方案。
 _MANUAL_COVER_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+# 前缀回退的最短公共前缀：少于这个长度视为撞名，不回退（两字书名太容易撞）
+_MIN_COVER_PREFIX = 3
 
 
 def _novel_covers_dir():
@@ -2616,13 +2618,15 @@ def _novel_covers_dir():
 
 
 def _find_manual_cover(filename):
-    """在 covers/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空。
+    """在 covers/ 里找封面：精确同名优先，其次最长公共前缀回退（2026-12-13）。
 
-    精确匹配失败时按「系列名」回退（2026-12-13）：系列书共用一张封面时，
-    只需放一张基础名图。例：TXT《心路难平1：换妻之心路【1-116完】》
-    《心路难平2【1-119完】》精确图不存在 → 回退到《心路难平.webp》；
-    《心路难平3：俱乐部的乐章【1-112完】》有自己的精确图则直接命中，不回退。
-    系列名提取：去掉尾部【…】/（…）块 → 有冒号取冒号前 → 去掉末尾卷号数字。
+    系列书共用一张封面时无需逐本命名：covers/ 放《心路难平.webp》，
+    《心路难平1：换妻之心路【1-116完】》《心路难平2【1-119完】》
+    《心路难平之俱乐部的乐章》都能按最长公共前缀命中它；
+    《心路难平3：俱乐部的乐章【1-112完】》有自己的精确图则直接命中。
+    前缀至少 3 个字符（MIN_PREFIX），防止两字名撞车（如《换妻日记》
+    不会被 covers 里的《换妻.webp》误配）。与任何命名形态兼容
+    （卷号、之、外篇、番外……），无需维护词表。
     """
     if not filename:
         return ''
@@ -2641,36 +2645,14 @@ def _find_manual_cover(filename):
     hit = by_stem.get(stem)
     if hit:
         return hit
-    series = _series_stem(stem)
-    if series:
-        return by_stem.get(series, '')
-    return ''
-
-
-def _series_stem(stem):
-    """从书名 stem 提取系列名（用于封面回退）；提不出来或与原名相同返回空。
-
-    《心路难平1：换妻之心路【1-116完】》→「心路难平」
-    《心路难平2【1-119完】》          →「心路难平」
-    《心路难平之俱乐部的乐章》        →「心路难平」（2026-12-13 支持连接词「之」）
-    《换妻日记》                      →「」（无卷号/副标题特征，不回退）
-    """
-    import re
-    s = re.sub(r'【[^】]*】', '', stem)          # 去掉全部【…】块（通常在尾部）
-    s = re.sub(r'[（(][^）)]*[）)]\s*$', '', s)   # 去掉尾部（…）
-    if '：' in s:
-        s = s.split('：', 1)[0]
-    elif ':' in s:
-        s = s.split(':', 1)[0]
-    if '之' in s[2:]:                            # 「X之Y」→ X（X 至少 2 字防误切单字）
-        s = s[:s.index('之', 2)]
-    s = s.strip()
-    # 去掉尾部附属篇标记词（番外篇先于番外/外篇匹配，避免切出单字）
-    s = re.sub(r'(番外篇|番外|外篇|外传|续篇|续集|前传|后传|别篇)$', '', s).strip()
-    s = re.sub(r'\d+\s*$', '', s).strip()        # 去掉末尾卷号数字
-    if not s or s == stem or len(s) < 2:
-        return ''
-    return s
+    # 前缀回退：取公共前缀最长（且 ≥ _MIN_COVER_PREFIX）的那张图；
+    # 同长时名字更短者优先（《心路难平》比《心路难平之X》更像系列主封面）
+    best, best_len = '', _MIN_COVER_PREFIX
+    for fstem, f in sorted(by_stem.items(), key=lambda kv: len(kv[0])):
+        n = len(os.path.commonprefix([stem, fstem]))
+        if n > best_len:
+            best, best_len = f, n
+    return best
 
 
 def find_cover_url(novel):
