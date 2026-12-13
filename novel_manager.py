@@ -2665,8 +2665,10 @@ def _series_stem(stem):
     if '之' in s[2:]:                            # 「X之Y」→ X（X 至少 2 字防误切单字）
         s = s[:s.index('之', 2)]
     s = s.strip()
+    # 去掉尾部附属篇标记词（番外篇先于番外/外篇匹配，避免切出单字）
+    s = re.sub(r'(番外篇|番外|外篇|外传|续篇|续集|前传|后传|别篇)$', '', s).strip()
     s = re.sub(r'\d+\s*$', '', s).strip()        # 去掉末尾卷号数字
-    if not s or s == stem:
+    if not s or s == stem or len(s) < 2:
         return ''
     return s
 
