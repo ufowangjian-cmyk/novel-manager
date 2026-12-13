@@ -4,7 +4,7 @@
 // ============================================
 
 // 缓存版本：改动后必须递增，否则浏览器会一直用旧的缓存
-const CACHE_VERSION = 'novel-v66';
+const CACHE_VERSION = 'novel-v67';
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 
 // ===== 安装 =====
@@ -36,61 +36,14 @@ self.addEventListener('activate', (event) => {
 });
 
 // ===== 拦截请求 =====
-self.addEventListener('fetch', (event) => {
-    const { request } = event;
-    const url = new URL(request.url);
-
-    // 只处理同源、GET
-    if (url.origin !== self.location.origin) return;
-    if (request.method !== 'GET') return;
-
-    // ===== API 请求：网络优先，不缓存 =====
-    // 小说列表、阅读记录等必须实时
-    if (url.pathname.startsWith('/api/')) {
-        return;
-    }
-
-    // ===== 本地媒体 API：不缓存 =====
-    if (url.pathname.startsWith('/api/local_')) {
-        return;
-    }
-
-    // ===== 静态资源：不拦截，走浏览器 HTTP 缓存 =====
-    if (url.pathname.startsWith('/static/')) {
-        return;
-    }
-
-    // ===== manifest 和 SW：直接走网络 =====
-    if (url.pathname === '/manifest.json' ||
-        url.pathname === '/service-worker.js') {
-        return;
-    }
-
-    // ===== 页面请求：网络优先，失败回退缓存 =====
-    event.respondWith(
-        fetch(request)
-            .then((response) => {
-                // 只缓存成功的 HTML 响应
-                if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
-                    const clone = response.clone();
-                    caches.open(PAGES_CACHE).then((cache) => {
-                        cache.put(request, clone);
-                    });
-                }
-                return response;
-            })
-            .catch(() => {
-                return caches.match(request).then((cached) => {
-                    if (cached) {
-                        console.log('📦 离线回退:', url.pathname);
-                        return cached;
-                    }
-                    // 完全没缓存，回退到登录页
-                    return caches.match('/login');
-                });
-            })
-    );
-});
+// ===== 不再拦截任何请求（2026-12-13 修）=====
+// 此前的「页面请求网络优先 + 离线回退」用 respondWith 拦截了导航请求，
+// 会让浏览器放弃 bfcache（前进后退缓存）——移动端按返回键回到主页时
+// 被迫整页重新加载（图片全部重拉），内存紧张的手机上几乎必现。
+// 局域网自用场景下离线回退没有意义（NAS 都连不上时页面也无用）。
+// SW 现在只保留 PWA 安装能力与版本清理；页面、API、静态资源全部
+// 原样放行，bfcache 正常工作，返回秒开不刷新。「记住主页页数及
+// 推荐栏状态」由服务端偏好 + URL 参数承担，不受影响。
 
 // ===== 收到新版本 SW 时立即接管 =====
 self.addEventListener('message', (event) => {
