@@ -2652,6 +2652,7 @@ def _series_stem(stem):
 
     《心路难平1：换妻之心路【1-116完】》→「心路难平」
     《心路难平2【1-119完】》          →「心路难平」
+    《心路难平之俱乐部的乐章》        →「心路难平」（2026-12-13 支持连接词「之」）
     《换妻日记》                      →「」（无卷号/副标题特征，不回退）
     """
     import re
@@ -2661,6 +2662,8 @@ def _series_stem(stem):
         s = s.split('：', 1)[0]
     elif ':' in s:
         s = s.split(':', 1)[0]
+    if '之' in s[2:]:                            # 「X之Y」→ X（X 至少 2 字防误切单字）
+        s = s[:s.index('之', 2)]
     s = s.strip()
     s = re.sub(r'\d+\s*$', '', s).strip()        # 去掉末尾卷号数字
     if not s or s == stem:
