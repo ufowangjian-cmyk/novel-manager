@@ -2616,19 +2616,56 @@ def _novel_covers_dir():
 
 
 def _find_manual_cover(filename):
-    """在 covers/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空"""
+    """在 covers/ 里找与 TXT 同名（stem 相同）的图片文件，返回文件名或空。
+
+    精确匹配失败时按「系列名」回退（2026-12-13）：系列书共用一张封面时，
+    只需放一张基础名图。例：TXT《心路难平1：换妻之心路【1-116完】》
+    《心路难平2【1-119完】》精确图不存在 → 回退到《心路难平.webp》；
+    《心路难平3：俱乐部的乐章【1-112完】》有自己的精确图则直接命中，不回退。
+    系列名提取：去掉尾部【…】/（…）块 → 有冒号取冒号前 → 去掉末尾卷号数字。
+    """
     if not filename:
         return ''
     stem = os.path.splitext(filename)[0]
     covers_dir = _novel_covers_dir()
+    exts = {ext.lower() for ext in _MANUAL_COVER_EXTS}
     try:
-        for f in os.listdir(covers_dir):
-            fstem, ext = os.path.splitext(f)
-            if fstem == stem and ext.lower() in _MANUAL_COVER_EXTS:
-                return f
+        files = os.listdir(covers_dir)
     except OSError:
-        pass
+        return ''
+    by_stem = {}
+    for f in files:
+        fstem, ext = os.path.splitext(f)
+        if ext.lower() in exts:
+            by_stem[fstem] = f
+    hit = by_stem.get(stem)
+    if hit:
+        return hit
+    series = _series_stem(stem)
+    if series:
+        return by_stem.get(series, '')
     return ''
+
+
+def _series_stem(stem):
+    """从书名 stem 提取系列名（用于封面回退）；提不出来或与原名相同返回空。
+
+    《心路难平1：换妻之心路【1-116完】》→「心路难平」
+    《心路难平2【1-119完】》          →「心路难平」
+    《换妻日记》                      →「」（无卷号/副标题特征，不回退）
+    """
+    import re
+    s = re.sub(r'【[^】]*】', '', stem)          # 去掉全部【…】块（通常在尾部）
+    s = re.sub(r'[（(][^）)]*[）)]\s*$', '', s)   # 去掉尾部（…）
+    if '：' in s:
+        s = s.split('：', 1)[0]
+    elif ':' in s:
+        s = s.split(':', 1)[0]
+    s = s.strip()
+    s = re.sub(r'\d+\s*$', '', s).strip()        # 去掉末尾卷号数字
+    if not s or s == stem:
+        return ''
+    return s
 
 
 def find_cover_url(novel):
