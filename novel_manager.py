@@ -2610,6 +2610,30 @@ def pick_cover_initial(title, fallback='书'):
 _MANUAL_COVER_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
 # 前缀回退的最短公共前缀：少于这个长度视为撞名，不回退（两字书名太容易撞）
 _MIN_COVER_PREFIX = 3
+# 「剩余部分是纯装饰标记」的清洗表：【…】块、（…）块、数字、完结/分卷字、分隔符。
+# 两字书名的系列图回退：占巢【1-9完】→ 占巢（剩余【1-9完】纯标记，放行）；
+# 换妻日记 → 换妻（剩余"日记"是实词，不放行，防撞名）。
+import re as _re_cover
+_COVER_DECOR_RE = _re_cover.compile(r'【[^】]*】|[（(][^）)]*[）)]|\d|[完上下部集卷]|[\s\-_.]')
+
+
+def _cover_prefix_ok(n, rest_a, rest_b):
+    """公共前缀 n 是否足以认定两张名字指向同一本书的封面归属。
+
+    n ≥ _MIN_COVER_PREFIX：直接成立；
+    n ≥ 2 且任一方剩余部分「非空但清洗装饰后为空」：成立（两字真系列书，
+    如 占巢【1-9完】→ 占巢）。空串不算——那是图名恰好等于前缀本身
+    （换妻.webp 对 换妻日记），必须拦截。
+    """
+    def _is_mark(rest):
+        rest = rest.strip()
+        return bool(rest) and not _COVER_DECOR_RE.sub('', rest)
+
+    if n >= _MIN_COVER_PREFIX:
+        return True
+    if n >= 2 and (_is_mark(rest_a) or _is_mark(rest_b)):
+        return True
+    return False
 
 
 def _novel_covers_dir():
@@ -2624,9 +2648,8 @@ def _find_manual_cover(filename):
     《心路难平1：换妻之心路【1-116完】》《心路难平2【1-119完】》
     《心路难平之俱乐部的乐章》都能按最长公共前缀命中它；
     《心路难平3：俱乐部的乐章【1-112完】》有自己的精确图则直接命中。
-    前缀至少 3 个字符（MIN_PREFIX），防止两字名撞车（如《换妻日记》
-    不会被 covers 里的《换妻.webp》误配）。与任何命名形态兼容
-    （卷号、之、外篇、番外……），无需维护词表。
+    前缀 ≥3 直接放行；两字前缀看剩余是否纯装饰标记（占巢【1-9完】→占巢
+    成立，换妻日记→换妻 不成立）。与任何命名形态兼容，无需维护词表。
     """
     if not filename:
         return ''
@@ -2645,13 +2668,15 @@ def _find_manual_cover(filename):
     hit = by_stem.get(stem)
     if hit:
         return hit
-    # 前缀回退：取公共前缀最长（且 ≥ _MIN_COVER_PREFIX）的那张图；
+    # 前缀回退：取满足归属条件、公共前缀最长的图；
     # 同长时名字更短者优先（《心路难平》比《心路难平之X》更像系列主封面）
-    best, best_len = '', _MIN_COVER_PREFIX
-    for fstem, f in sorted(by_stem.items(), key=lambda kv: len(kv[0])):
+    best, best_key = '', (-1, 1 << 30)
+    for fstem, f in by_stem.items():
         n = len(os.path.commonprefix([stem, fstem]))
-        if n > best_len:
-            best, best_len = f, n
+        if n and _cover_prefix_ok(n, stem[n:], fstem[n:]):
+            key = (-n, len(fstem))
+            if key < best_key:
+                best, best_key = f, key
     return best
 
 
