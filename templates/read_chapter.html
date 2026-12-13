@@ -592,6 +592,24 @@
                 convertAllTextEmoji();
             }
 
+            // ===== 5.1 转换兜底轮询（2026-12-13）=====
+            // 移动端弱网下依赖脚本（reader-core.js 等）偶发加载失败时，
+            // 上面的 typeof 防护会静默跳过转换——症状是图片保持 [img:xx] 原始
+            // 标记、引号高亮全无，再刷一次才好。in-place 版幂等（按 data-converted
+            // 标记只处理未转换行），这里每秒检查一次，有漏网的行就补跑，最多 10 次。
+            // 依赖脚本彻底没加载出来时轮询到上限自然放弃，交给用户下次刷新。
+            (function ensureConverted(attempt) {
+                setTimeout(() => {
+                    if (!document.getElementById('readingContent')) return;
+                    const pending = document.querySelectorAll('#readingContent .content-line:not([data-converted])').length;
+                    if (pending === 0) return;   // 全部转换完成，收工
+                    if (typeof convertAllTextEmoji === 'function') {
+                        try { convertAllTextEmoji(); } catch (err) { console.error('转换兜底失败:', err); }
+                    }
+                    if ((attempt || 0) < 10) ensureConverted((attempt || 0) + 1);
+                }, 1000 * ((attempt || 0) + 1));
+            })(0);
+
             // ===== 5.5 连续配图合并为画廊（reader-core.js）=====
             // 必须在第 7 步 initViewerJS() 之前：Viewer 按 DOM 顺序收集图片，
             // 分组只搬节点、不改顺序，灯箱里的上一张/下一张仍然正确。
