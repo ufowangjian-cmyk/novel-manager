@@ -2690,8 +2690,8 @@ def find_cover_url(novel):
     """给「每日推荐」卡片/详情页找封面，返回 (主URL, 兜底URL)。
 
     优先级（2026-12-14 调整，两版一致）：
-      1. 配图目录 *_images 的真封面名图（cover/封面/front/poster/folder）
-      2. 手动封面：covers/ 下与 TXT 同名的图（精确同名 → 最长公共前缀系列图）
+      1. 手动封面：covers/ 下与 TXT 同名的图（精确同名 → 最长公共前缀系列图）
+      2. 配图目录 *_images 的真封面名图（cover/封面/front/poster/folder）
       3. 正文封面外链 —— 此时兜底URL = 配图目录普通图，外链失效时前端 onerror 切换
       4. 配图目录其余图（01 编号 → 稳定排序第一张）
       5. 占位：主URL 与兜底URL 均为空，前端渲染 cover-placeholder.webp + 书名首字
@@ -2712,16 +2712,16 @@ def find_cover_url(novel):
             # 非请求上下文（后台线程）调用时 url_for 不可用，放弃这一级
             return ''
 
-    # 1) 配图目录里的真封面名图（cover/封面…）——优先级最高
+    # 1) 手动封面 covers/（精确同名优先，系列书回退最长公共前缀）——优先级最高
+    manual = _find_manual_cover(filename)
+    if manual:
+        return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
+
+    # 2) 配图目录里的真封面名图（cover/封面…）
     if folder:
         url = _local_url(_pick_cover_image(folder, name_filter='real'))
         if url:
             return (url, '')
-
-    # 2) 手动封面 covers/（精确同名优先，系列书回退最长公共前缀）
-    manual = _find_manual_cover(filename)
-    if manual:
-        return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
 
     # 配图目录普通图（第 4 级主图，或第 3 级外链的兜底）
     plain_url = _local_url(_pick_cover_image(folder, name_filter='plain')) if folder else ''
