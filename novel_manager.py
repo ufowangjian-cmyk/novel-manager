@@ -2545,12 +2545,13 @@ _IMG_URL_RE = re.compile(
 )
 
 
-def _pick_cover_image(folder, max_depth=2, limit=60):
+def _pick_cover_image(folder, max_depth=2, limit=60, name_filter=None):
     """在配图目录里挑一张当封面，返回 (所在子目录, 文件名)；没有返回 None。
 
     配图常按章节分子目录（第1章/01.jpg），所以要在浅层递归里找。
-    真封面名(cover/封面) > 首图编号(01/001) > 其它，同级按路径/文件名稳定排序，
-    不会出现「每次刷新推荐封面都不一样」的随机感。
+    同级按路径/文件名稳定排序，不会出现「每次刷新推荐封面都不一样」的随机感。
+    name_filter：None=全部；'real'=只认真封面名图（cover/封面…）；
+    'plain'=只看普通图（01 编号 / 其它，排除真封面名）。用于封面优先级分层。
     """
     candidates = []
     base_depth = folder.rstrip(os.sep).count(os.sep)
@@ -2564,24 +2565,29 @@ def _pick_cover_image(folder, max_depth=2, limit=60):
                     continue
                 if os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS_ALL:
                     candidates.append((root, name))
-            if len(candidates) >= limit:
-                break
     except OSError:
         return None
 
     if not candidates:
         return None
 
+    def kind(low):
+        if any(h in low for h in _COVER_NAME_HINTS):
+            return 0            # 真封面名
+        if any(h in low for h in _COVER_INDEX_HINTS):
+            return 1            # 01 / 001 这类首图编号
+        return 2                # 其它
+
     def rank(item):
         root, name = item
-        low = name.lower()
-        if any(h in low for h in _COVER_NAME_HINTS):
-            hinted = 0          # 真封面名
-        elif any(h in low for h in _COVER_INDEX_HINTS):
-            hinted = 1          # 01 / 001 这类首图编号
-        else:
-            hinted = 2
-        return (hinted, len(root), low)
+        return (kind(name.lower()), len(root), name.lower())
+
+    if name_filter == 'real':
+        candidates = [c for c in candidates if kind(os.path.splitext(c[1])[0].lower()) == 0]
+    elif name_filter == 'plain':
+        candidates = [c for c in candidates if kind(os.path.splitext(c[1])[0].lower()) != 0]
+    if not candidates:
+        return None
 
     return min(candidates, key=rank)
 
@@ -2681,40 +2687,60 @@ def _find_manual_cover(filename):
 
 
 def find_cover_url(novel):
-    """给「每日推荐」卡片找封面，返回可直接用于 <img src> 的地址；没有则空串。"""
+    """给「每日推荐」卡片/详情页找封面，返回 (主URL, 兜底URL)。
+
+    优先级（2026-12-14 调整，两版一致）：
+      1. 配图目录 *_images 的真封面名图（cover/封面/front/poster/folder）
+      2. 手动封面：covers/ 下与 TXT 同名的图（精确同名 → 最长公共前缀系列图）
+      3. 正文封面外链 —— 此时兜底URL = 配图目录普通图，外链失效时前端 onerror 切换
+      4. 配图目录其余图（01 编号 → 稳定排序第一张）
+      5. 占位：主URL 与兜底URL 均为空，前端渲染 cover-placeholder.webp + 书名首字
+    """
     if not isinstance(novel, dict):
-        return ''
+        return ('', '')
 
     filename = novel.get('filename') or os.path.basename(str(novel.get('file_path') or ''))
+    folder = get_image_folder_for_novel(filename) if filename else None
 
-    # ① 手动封面（2026-12-08）：小说目录 covers/ 下与 TXT 同名的图片，优先级最高
+    def _local_url(picked):
+        if not picked:
+            return ''
+        sub_folder, name = picked
+        try:
+            return url_for('serve_local_image', folder=sub_folder, name=name)
+        except RuntimeError:
+            # 非请求上下文（后台线程）调用时 url_for 不可用，放弃这一级
+            return ''
+
+    # 1) 配图目录里的真封面名图（cover/封面…）——优先级最高
+    if folder:
+        url = _local_url(_pick_cover_image(folder, name_filter='real'))
+        if url:
+            return (url, '')
+
+    # 2) 手动封面 covers/（精确同名优先，系列书回退最长公共前缀）
     manual = _find_manual_cover(filename)
     if manual:
-        return '/api/novel_cover/' + urllib.parse.quote(manual)
+        return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
 
-    # ② 配图目录首图
-    folder = get_image_folder_for_novel(filename) if filename else None
-    if folder:
-        picked = _pick_cover_image(folder)
-        if picked:
-            sub_folder, name = picked
-            try:
-                return url_for('serve_local_image', folder=sub_folder, name=name)
-            except RuntimeError:
-                # 非请求上下文（后台线程）调用时 url_for 不可用，直接放弃封面
-                return ''
+    # 配图目录普通图（第 4 级主图，或第 3 级外链的兜底）
+    plain_url = _local_url(_pick_cover_image(folder, name_filter='plain')) if folder else ''
 
-    # 外链：文件里声明的「封面：https://…」行，优先于简介/预览里的图
+    # 3) 正文封面外链；外链可能失效，带上配图普通图作兜底
     declared = str(novel.get('cover_url') or '').strip()
     if declared:
-        return declared
-
-    # 外链：正文预览/简介里出现的第一张图（含「封面：http…」这种带标签的写法）
+        return (declared, plain_url)
     for key in ('preview', 'intro'):
         match = _IMG_URL_RE.search(str(novel.get(key) or ''))
         if match:
-            return match.group(0)
-    return ''
+            return (match.group(0), plain_url)
+
+    # 4) 配图目录普通图
+    if plain_url:
+        return (plain_url, '')
+
+    # 5) 占位
+    return ('', '')
 
 
 def scan_media_types(folder_path, max_depth=3):
@@ -6074,6 +6100,8 @@ def pick_random_novel(exclude_work_id=None, prefer_rich=True):
             preview = (base_info.get('preview') or '').strip()
             intro = preview if preview and preview != '无简介' else ''
 
+        cover_url, cover_fallback = find_cover_url(base_info)
+
         raw_author = base_info.get('author') or ''
         main_author, aliases = split_author_aliases(raw_author)
 
@@ -6093,9 +6121,11 @@ def pick_random_novel(exclude_work_id=None, prefer_rich=True):
             'intro': intro,
             'file_path': base_info.get('file_path', ''),
             'has_intro': bool(intro),
-            # 封面：配图目录首图 > 正文封面外链；外链统一走本地代理缓存
+            # 封面：配图真封面名图 → 手动封面 → 外链 → 配图普通图 → 占位
+            # 外链命中时带配图普通图作兜底（前端 onerror 切换）；外链统一走本地代理缓存
             # （手机等无代理设备也能看，2026-12-08）
-            'cover_url': find_cover_url(base_info),
+            'cover_url': cover_url,
+            'cover_fallback': cover_fallback,
         }
 
     candidates = novel_data
@@ -6916,9 +6946,11 @@ def novel_detail(file_path):
         tag=search_tag, site=search_site, sort=sort_by, order=sort_order
     )
 
+    _cover_url, _cover_fallback = find_cover_url(base_info)
     return render_template('novel_detail.html',
         title=base_info['title'],
-        cover_url=find_cover_url(base_info),
+        cover_url=_cover_url,
+        cover_fallback=_cover_fallback,
         cover_initial=pick_cover_initial(base_info.get('title')),
         author=base_info['author'],
         author_main=detail_main_author,

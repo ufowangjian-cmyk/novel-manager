@@ -834,11 +834,12 @@ const RandomNovel = (function () {
         // 封面：有图显示图，没有则用书名首字占位。元素必须始终存在，
         // 否则 grid 会把右栏内容挤进 108px 的封面列。
         const initial = escapeHtml((n.title || '书').slice(0, 1));
+        const coverFallback = escapeHtml(n.cover_fallback || '');
         const cover = n.cover_url
             ? `<div class="random-cover" data-initial="${initial}">
-                   <a class="random-cover-link" href="${escapeHtml(n.detail_url)}" aria-label="打开详情：${escapeHtml(n.title)}"><img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer"
+                   <a class="random-cover-link" href="${escapeHtml(n.detail_url)}" aria-label="打开详情：${escapeHtml(n.title)}"><img src="${escapeHtml(n.cover_url)}" alt="${escapeHtml(n.title)} 封面" loading="lazy" referrerpolicy="no-referrer" data-fallback="${coverFallback}"
                         onload="var p=this.closest('.random-cover');if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
-                        onerror="this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
+                        onerror="if(this.dataset.fallback&&!this.dataset.fb2){this.dataset.fb2=1;this.src=this.dataset.fallback;return;}this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
                </div>`
             : `<a class="random-cover random-cover-empty" href="${escapeHtml(n.detail_url)}" aria-label="打开详情：${escapeHtml(n.title)}" data-initial="${initial}">
                    <span class="random-cover-initial">${initial}</span>
