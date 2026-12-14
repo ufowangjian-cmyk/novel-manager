@@ -1005,7 +1005,6 @@ Python 模块名不能含连字符。
 | 改了 compose | `docker compose up -d` |
 | 看日志 | `docker logs novel-manager --tail 100` |
 | 数据备份 | 打包 `data/`，建议排除 `novel_cache.db*`（扫描即可重建的派生数据） |
-| 改完存储层要重跑自测 | 容器内跑 `tests/app_integration_test.py`（先跑 `tests/prepare_apptest.sh` 备副本） |
 
 **注意事项**
 
