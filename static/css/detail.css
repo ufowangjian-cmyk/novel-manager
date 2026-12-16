@@ -1742,16 +1742,24 @@ body.dark-mode .detail-grid > .detail-card:first-child {
 .chapter-fold-arrow {
     flex-shrink: 0;
     margin-left: auto;
-    padding: 0 6px;
+    /* 放大点击热区：电脑端好点。padding 撑出约 40×36 的可点区域 */
+    min-width: 40px;
+    min-height: 36px;
+    padding: 6px 12px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    font-size: 1.5em;
+    line-height: 1;
+    border-radius: 8px;
     cursor: pointer;
     user-select: none;
-    transition: transform 0.2s, opacity 0.2s;
-    opacity: 0.6;
+    transition: transform 0.2s, opacity 0.2s, background-color 0.2s;
+    opacity: 0.75;
 }
 .chapter-fold-arrow:hover {
     opacity: 1;
+    background-color: var(--color-green-border);
 }
 .chapter-group.is-collapsed .chapter-fold-arrow {
     transform: rotate(-90deg);
