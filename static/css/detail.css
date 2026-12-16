@@ -287,6 +287,9 @@
    视觉上保持和普通章节完全一致，只在右侧加一个小标记，
    避免虚线与划线破坏目录的整体统一感。 */.chapter-item.is-empty {
     cursor: default;
+    /* 整体半透明提示不可点击（与本机版一致，2026-12-16）；
+       opacity 对深浅主题通用，无需分别适配 */
+    opacity: 0.5;
 }.chapter-item.is-empty:hover {
     /* 覆盖 .chapter-item:hover 的背景与位移动画，保持静止 */
     background: var(--color-green-lighter);
