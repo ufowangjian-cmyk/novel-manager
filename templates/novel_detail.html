@@ -446,7 +446,7 @@
             items.forEach(function (el) {
                 var lv = levelOf(el);
                 if (lv === 1) {
-                    cur = { head: el, children: [], key: titleOf(el) };
+                    cur = { head: el, children: [], key: 'L1:' + titleOf(el) };
                     groups.push(cur);
                 } else if (cur) {
                     cur.children.push(el);
@@ -500,25 +500,72 @@
                     wrap.appendChild(head);
                 }
 
-                // 二级按「章」为单位成组：一个二级 + 紧随其后的三级 = 一个 unit
+                // 二级按「章」为单位成组：一个二级 + 紧随其后的三级 = 一个 unit。
+                // 三级统一收进 .chapter-unit-children 容器；带下级的二级同样可折叠
+                // （标题跳转、箭头收放，与一级同款交互），无下级的二级不显示箭头。
                 var body = document.createElement('div');
                 body.className = 'chapter-group-body';
                 var unit = null;
+                var unitHead = null;
+                var unitChildren = null;
                 g.children.forEach(function (el) {
                     var lv = levelOf(el);
                     if (lv === 2) {
                         unit = document.createElement('div');
                         unit.className = 'chapter-unit';
+                        unitHead = el;
+                        unitChildren = document.createElement('div');
+                        unitChildren.className = 'chapter-unit-children';
                         unit.appendChild(el);
+                        unit.appendChild(unitChildren);
                         body.appendChild(unit);
                     } else {
                         if (!unit) {
                             unit = document.createElement('div');
                             unit.className = 'chapter-unit';
+                            unitChildren = document.createElement('div');
+                            unitChildren.className = 'chapter-unit-children';
+                            unit.appendChild(unitChildren);
                             body.appendChild(unit);
                         }
-                        unit.appendChild(el);
+                        unitChildren.appendChild(el);
                     }
+                });
+
+                // 遍历完再给带下级的二级补折叠箭头（此时才知道有没有三级）
+                Array.prototype.forEach.call(body.children, function (u) {
+                    var kids = u.querySelector(':scope > .chapter-unit-children');
+                    var head2 = u.querySelector(':scope > .chapter-level2');
+                    if (!head2 || !kids || !kids.children.length) return;
+
+                    var key = 'L2:' + titleOf(head2);
+                    var wasCollapsed = !!folded[key];
+                    if (wasCollapsed) {
+                        kids.classList.add('is-collapsed');
+                    }
+
+                    var arrow = document.createElement('span');
+                    arrow.className = 'chapter-fold-arrow' + (wasCollapsed ? ' is-collapsed' : '');
+                    arrow.textContent = '▾';
+                    arrow.setAttribute('role', 'button');
+                    arrow.setAttribute('aria-label', '折叠/展开本节');
+                    arrow.setAttribute('aria-expanded', wasCollapsed ? 'false' : 'true');
+                    head2.appendChild(arrow);
+
+                    (function (kidsEl, key, arrowEl) {
+                        // onclick 赋值覆盖旧处理器，防止重新组织时事件累积
+                        arrowEl.onclick = function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            var now = kidsEl.classList.toggle('is-collapsed');
+                            arrowEl.classList.toggle('is-collapsed', now);
+                            arrowEl.setAttribute('aria-expanded', now ? 'false' : 'true');
+                            if (key) {
+                                folded[key] = now;
+                                try { sessionStorage.setItem(storageKey, JSON.stringify(folded)); } catch (err) {}
+                            }
+                        };
+                    })(kids, key, arrow);
                 });
                 wrap.appendChild(body);
                 frag.appendChild(wrap);
