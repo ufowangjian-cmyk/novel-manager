@@ -1738,17 +1738,20 @@ body.dark-mode .detail-grid > .detail-card:first-child {
     margin-top: 0;
 }
 /* 一级标题行 = 折叠开关：整行可点，右侧箭头指示展开/收起 */
-.chapter-fold-head {
-    cursor: pointer;
-    user-select: none;
-}
+/* 一级标题整行仍是链接（点击跳转阅读），文字正常可选 */
 .chapter-fold-arrow {
     flex-shrink: 0;
     margin-left: auto;
+    padding: 0 6px;
     display: inline-flex;
     align-items: center;
-    transition: transform 0.2s;
-    opacity: 0.75;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s, opacity 0.2s;
+    opacity: 0.6;
+}
+.chapter-fold-arrow:hover {
+    opacity: 1;
 }
 .chapter-group.is-collapsed .chapter-fold-arrow {
     transform: rotate(-90deg);

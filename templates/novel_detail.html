@@ -473,26 +473,29 @@
 
                 if (g.head) {
                     var head = g.head;
-                    head.classList.add('chapter-fold-head');
                     var arrow = document.createElement('span');
                     arrow.className = 'chapter-fold-arrow';
                     arrow.textContent = '▾';
+                    arrow.setAttribute('role', 'button');
+                    arrow.setAttribute('aria-label', '折叠/展开本章节');
+                    arrow.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
                     head.appendChild(arrow);
-                    head.setAttribute('role', 'button');
-                    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-                    (function (wrapEl, key, headEl) {
+                    // 折叠只绑在箭头上；标题本身是 <a>，点击照常跳转阅读。
+                    // 箭头在 <a> 内部，必须 preventDefault + stopPropagation 才会只折叠不跳转。
+                    (function (wrapEl, key, arrowEl) {
                         // 用 onclick 赋值而非 addEventListener：重新组织时节点被复用，
                         // 赋值会覆盖旧处理器，避免事件累积导致一次点击 toggle 多次
-                        headEl.onclick = function (e) {
+                        arrowEl.onclick = function (e) {
                             e.preventDefault();
+                            e.stopPropagation();
                             var now = wrapEl.classList.toggle('is-collapsed');
-                            headEl.setAttribute('aria-expanded', now ? 'false' : 'true');
+                            arrowEl.setAttribute('aria-expanded', now ? 'false' : 'true');
                             if (key) {
                                 folded[key] = now;
                                 try { sessionStorage.setItem(storageKey, JSON.stringify(folded)); } catch (err) {}
                             }
                         };
-                    })(wrap, g.key, head);
+                    })(wrap, g.key, arrow);
                     wrap.appendChild(head);
                 }
 
