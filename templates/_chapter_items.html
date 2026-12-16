@@ -9,9 +9,10 @@
         列表页的状态（要一路带到阅读页，返回列表才能回到原样）
 #}
 {% from "_icons.html" import icon %}
-{# 层级图标：一级目录、二级文档页、三级有序列表。
+{# 层级图标：一级目录(table-of-contents)、二级有序列表(list-ordered)、三级文档页(file-text)。
+   与详情页统计条（novel_detail.html 的 .stats）保持一致；
    二级不用 chevron-right（> 形），避免和可折叠箭头混淆（2026-12-16）。 #}
-{% set level_icons = {1: 'table-of-contents', 2: 'file-text', 3: 'list-ordered'} %}
+{% set level_icons = {1: 'table-of-contents', 2: 'list-ordered', 3: 'file-text'} %}
 {% for chapter in chapters %}
 {% set lv = chapter.level %}
 {% set lv_icon = level_icons.get(lv, 'list') %}

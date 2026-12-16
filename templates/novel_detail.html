@@ -199,8 +199,8 @@
             <div class="stats">
                 <span>{{ icon('bar-chart-3', 'sm') }} 共 {{ all_chapters|length }} 个章节</span>
                 <span>{{ icon('table-of-contents', 'sm') }} 一级: {{ chapters_level1|length }}</span>
-                <span>{{ icon('chevron-right', 'sm') }} 二级: {{ chapters_level2|length }}</span>
-                <span>{{ icon('list-ordered', 'sm') }} 三级: {{ chapters_level3|length }}</span>
+                <span>{{ icon('list-ordered', 'sm') }} 二级: {{ chapters_level2|length }}</span>
+                <span>{{ icon('file-text', 'sm') }} 三级: {{ chapters_level3|length }}</span>
                 {% set empty_total = all_chapters | selectattr('is_empty') | list | length %}
                 {% if empty_total %}
                 <span title="仅章节标题、没有正文的章节，已置为不可点击">{{ icon('square-dashed', 'sm') }} 空章节: {{ empty_total }}</span>
