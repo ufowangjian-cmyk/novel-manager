@@ -457,12 +457,8 @@
                     groups[0].children.push(el);
                 }
             });
-            // 若整本没有任何一级标题：打回原样，不套分组/两栏
-            var hasLevel1 = items.some(function (el) { return levelOf(el) === 1; });
-            if (!hasLevel1) {
-                items.forEach(function (el) { tree.appendChild(el); });
-                return;
-            }
+            // 没有一级标题的书（全是二级/三级）上面已归进 head:null 的单个组，
+            // 这里照常走两栏渲染；只是没有 head，就不会生成折叠箭头，全部常显。
 
             var frag = document.createDocumentFragment();
             groups.forEach(function (g) {
