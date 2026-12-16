@@ -1,8 +1,13 @@
 # 小说管理器 · Docker 版
 
-把 NAS 上的 TXT 小说变成一个网页书库，**多用户、带登录鉴权**，局域网里家人各看各的，阅读进度互不干扰。
+把 NAS 上的 TXT 小说变成网页书库，**多用户、带登录鉴权**，局域网里家人各看各的，进度互不干扰。
+代码 volume 挂载，改完 `docker restart` 即生效，不用重新构建镜像。
 
-代码通过 volume 挂载运行，改完 `docker restart` 就生效，不需要重新构建镜像。
+**三个特色：**
+
+- **标点分区排版** —— 对话、系统提示、书名拆成 9 个排版位，各配各的字体；每人的排版偏好独立保存
+- **三级自动分章** —— 原文不用改一个字，自动识别「卷 / 章 / 节」和楔子、番外，进度自动续读
+- **配图自动关联** —— 书旁放同名 `_images` 文件夹，图片视频自动挂到书上，阅读页内嵌显示
 
 ![Docker](https://img.shields.io/badge/Docker-Compose-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
