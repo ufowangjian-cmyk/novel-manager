@@ -2235,6 +2235,13 @@ TAG_KEYWORDS = normalize_tag_keywords(TAG_RULES.get('keywords', []))
 LEVEL1_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[册集卷部]|[上下前后中终序][册集卷部])\s*[：:\s·]?\s*.*$')
 LEVEL2_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[篇章]|[上下前后中终序][篇章]|楔子|引子|引言|前言|前传|外传|序言|正文|番外|间幕|后记|尾声)\s*[：:\s·]?\s*.*$')
 LEVEL3_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[节回目幕])\s*[：:\s·]?\s*.{1,30}$')
+# 裸节标题：整行恰好「第X节/回/目/幕」，无后续文字。
+# LEVEL3_PATTERN 末尾要求 .{1,30}，漏掉了这类裸标题（很多小说的「第一节」独立成行）；
+# 但不能把 {1,30} 改成 {0,30}——那会把正文里「第三节，主角登场…」这类整句误判成标题。
+# 用这条严格正则单独兜底：要求整行结束，绝不吃到句子（2026-12-16）。
+BARE_LEVEL3_PATTERN = re.compile(r'^\s*第(?:\d+|[〇零一二三四五六七八九十百千万]+)[节回目幕]\s*[：:]?\s*$')
+def is_level3(line_clean):
+    return bool(LEVEL3_PATTERN.match(line_clean) or BARE_LEVEL3_PATTERN.match(line_clean))
 
 # ===== 排序规则 =====
 if sys.platform != 'win32':
@@ -3668,9 +3675,9 @@ def parse_file_content_fast(file_path):
                 line_clean = line.strip()
                 if len(line_clean) < 10 and not re.search(r'[，。！？；：、]', line_clean):
                     continue
-                if (LEVEL1_PATTERN.match(line_clean) or 
-                    LEVEL2_PATTERN.match(line_clean) or 
-                    LEVEL3_PATTERN.match(line_clean)):
+                if (LEVEL1_PATTERN.match(line_clean) or
+                    LEVEL2_PATTERN.match(line_clean) or
+                    is_level3(line_clean)):
                     continue
                 if len(line_clean) > 15 or re.search(r'[，。！？；：、]', line_clean):
                     meta_ended = True
@@ -3684,9 +3691,9 @@ def parse_file_content_fast(file_path):
         line_clean = line.strip()
         if not line_clean or len(line_clean) > 100:
             continue
-        if (LEVEL1_PATTERN.match(line_clean) or 
-            LEVEL2_PATTERN.match(line_clean) or 
-            LEVEL3_PATTERN.match(line_clean)):
+        if (LEVEL1_PATTERN.match(line_clean) or
+            LEVEL2_PATTERN.match(line_clean) or
+            is_level3(line_clean)):
             chapter_titles.add(line_clean.lower())
             title_count += 1
             if title_count >= 200:
@@ -3866,7 +3873,7 @@ def extract_preview_clean(lines, max_lines=6, max_chars=300):
             return False
         return bool(LEVEL1_PATTERN.match(t) or
                     LEVEL2_PATTERN.match(t) or
-                    LEVEL3_PATTERN.match(t))
+                    is_level3(t))
 
     def is_separator(t):
         return bool(re.match(r'^[\d\s\-/\.=_*#~·—○●◎＊※◇♦♢★☆♡♥✿❀]{3,}$', t))
@@ -4178,7 +4185,7 @@ def parse_novel_details_from_content(content, lines):
             chapter_info = {'text': line_clean, 'line_number': i + 1, 'level': 2}
             chapters_level2.append(chapter_info)
             all_chapters.append(chapter_info)
-        elif LEVEL3_PATTERN.match(line_clean):
+        elif is_level3(line_clean):
             chapter_info = {'text': line_clean, 'line_number': i + 1, 'level': 3}
             chapters_level3.append(chapter_info)
             all_chapters.append(chapter_info)
@@ -4387,7 +4394,7 @@ def parse_novel_details(file_path, prefetched=None):
             chapter_info = {'text': line_clean, 'line_number': i + 1, 'level': 2}
             chapters_level2.append(chapter_info)
             all_chapters.append(chapter_info)
-        elif LEVEL3_PATTERN.match(line_clean):
+        elif is_level3(line_clean):
             chapter_info = {'text': line_clean, 'line_number': i + 1, 'level': 3}
             chapters_level3.append(chapter_info)
             all_chapters.append(chapter_info)
@@ -4533,7 +4540,7 @@ def extract_intro_clean(lines):
             return False
         return bool(LEVEL1_PATTERN.match(t) or
                     LEVEL2_PATTERN.match(t) or
-                    LEVEL3_PATTERN.match(t))
+                    is_level3(t))
 
     # ========== 1. 定位简介段 ==========
     # 起点：*先*判「简介：」标记，再跳过普通元数据行。
@@ -7949,7 +7956,7 @@ def api_search_in_novel():
                 continue
             if (LEVEL1_PATTERN.match(line_clean) or
                 LEVEL2_PATTERN.match(line_clean) or
-                LEVEL3_PATTERN.match(line_clean)):
+                is_level3(line_clean)):
                 chapters.append({'line_number': i, 'text': line_clean})
 
         # ===== 3. 搜索 =====
