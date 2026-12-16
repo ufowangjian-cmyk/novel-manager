@@ -1724,3 +1724,62 @@ body.dark-mode .detail-grid > .detail-card:first-child {
         vertical-align: middle;
     }
 }
+
+/* ============================================
+   章节目录：一级折叠 + 二级两栏（2026-12-16）
+   纯前端后处理，不依赖后端：由 novel_detail.html 内联脚本把扁平的
+   .chapter-item 按 level1 分组，一级标题通栏可折叠，其下二级排两栏。
+   无一级标题的书由脚本跳过，保持原样。
+   ============================================ */
+.chapter-group {
+    margin-top: 8px;
+}
+.chapter-group:first-child {
+    margin-top: 0;
+}
+/* 一级标题行 = 折叠开关：整行可点，右侧箭头指示展开/收起 */
+.chapter-fold-head {
+    cursor: pointer;
+    user-select: none;
+}
+.chapter-fold-arrow {
+    flex-shrink: 0;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    transition: transform 0.2s;
+    opacity: 0.75;
+}
+.chapter-group.is-collapsed .chapter-fold-arrow {
+    transform: rotate(-90deg);
+}
+/* 二级两栏容器：每个 .chapter-unit（二级 + 其三级）占一格 */
+.chapter-group-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 10px;
+    margin-top: 2px;
+}
+.chapter-group.is-collapsed .chapter-group-body {
+    display: none;
+}
+.chapter-unit {
+    min-width: 0;
+}
+/* 二级在两栏内顶格，不再整体缩进；三级保留缩进表示从属 */
+.chapter-unit > .chapter-level2 {
+    margin-left: 0;
+}
+.chapter-unit > .chapter-level3 {
+    margin-left: 20px;
+}
+@media (max-width: 768px) {
+    .chapter-group-body {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 480px) {
+    .chapter-unit > .chapter-level3 {
+        margin-left: 12px;
+    }
+}

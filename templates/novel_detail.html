@@ -408,6 +408,125 @@
             }
         }
 
+        // ===== 章节目录：一级折叠 + 二级两栏（2026-12-16）=====
+        // 章节条目在 DOM 里是扁平平铺的（靠 level class 区分层级），这里在前端
+        // 把它们按「一级标题」分组：一级行通栏、可点击折叠；其下的二级（连同
+        // 挂在它下面的三级）排成两栏。不改动后端与模板结构，纯表现层。
+        // 折叠状态记在 sessionStorage（按书名+行号），刷新后保留。
+        function organizeChapters() {
+            var tree = document.getElementById('chaptersTree');
+            if (!tree) return;
+            var items = Array.prototype.slice.call(tree.querySelectorAll('.chapter-item'));
+            if (!items.length) return;
+
+            // 重新组织前先清理上一轮加的折叠箭头，避免重复 append
+            items.forEach(function (el) {
+                var oldArrow = el.querySelector('.chapter-fold-arrow');
+                if (oldArrow) oldArrow.remove();
+            });
+
+            var storageKey = 'chapterFold:' + {{ file_path | tojson }};
+            var folded = {};
+            try { folded = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch (e) {}
+
+            function levelOf(el) {
+                if (el.classList.contains('chapter-level1')) return 1;
+                if (el.classList.contains('chapter-level2')) return 2;
+                if (el.classList.contains('chapter-level3')) return 3;
+                return 0;
+            }
+            function titleOf(el) {
+                var t = el.querySelector('.chapter-title');
+                return t ? t.textContent.trim() : '';
+            }
+
+            // 按一级标题切分；开头若有一级之前的前导条目，单独成组
+            var groups = [];
+            var cur = null;
+            items.forEach(function (el) {
+                var lv = levelOf(el);
+                if (lv === 1) {
+                    cur = { head: el, children: [], key: titleOf(el) };
+                    groups.push(cur);
+                } else if (cur) {
+                    cur.children.push(el);
+                } else {
+                    if (!groups.length || groups[0].head) {
+                        groups.unshift({ head: null, children: [], key: '' });
+                    }
+                    groups[0].children.push(el);
+                }
+            });
+            // 若整本没有任何一级标题：打回原样，不套分组/两栏
+            var hasLevel1 = items.some(function (el) { return levelOf(el) === 1; });
+            if (!hasLevel1) {
+                items.forEach(function (el) { tree.appendChild(el); });
+                return;
+            }
+
+            var frag = document.createDocumentFragment();
+            groups.forEach(function (g) {
+                var wrap = document.createElement('div');
+                wrap.className = 'chapter-group';
+                var collapsed = g.key && folded[g.key];
+                if (collapsed) wrap.classList.add('is-collapsed');
+
+                if (g.head) {
+                    var head = g.head;
+                    head.classList.add('chapter-fold-head');
+                    var arrow = document.createElement('span');
+                    arrow.className = 'chapter-fold-arrow';
+                    arrow.textContent = '▾';
+                    head.appendChild(arrow);
+                    head.setAttribute('role', 'button');
+                    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                    (function (wrapEl, key, headEl) {
+                        // 用 onclick 赋值而非 addEventListener：重新组织时节点被复用，
+                        // 赋值会覆盖旧处理器，避免事件累积导致一次点击 toggle 多次
+                        headEl.onclick = function (e) {
+                            e.preventDefault();
+                            var now = wrapEl.classList.toggle('is-collapsed');
+                            headEl.setAttribute('aria-expanded', now ? 'false' : 'true');
+                            if (key) {
+                                folded[key] = now;
+                                try { sessionStorage.setItem(storageKey, JSON.stringify(folded)); } catch (err) {}
+                            }
+                        };
+                    })(wrap, g.key, head);
+                    wrap.appendChild(head);
+                }
+
+                // 二级按「章」为单位成组：一个二级 + 紧随其后的三级 = 一个 unit
+                var body = document.createElement('div');
+                body.className = 'chapter-group-body';
+                var unit = null;
+                g.children.forEach(function (el) {
+                    var lv = levelOf(el);
+                    if (lv === 2) {
+                        unit = document.createElement('div');
+                        unit.className = 'chapter-unit';
+                        unit.appendChild(el);
+                        body.appendChild(unit);
+                    } else {
+                        if (!unit) {
+                            unit = document.createElement('div');
+                            unit.className = 'chapter-unit';
+                            body.appendChild(unit);
+                        }
+                        unit.appendChild(el);
+                    }
+                });
+                wrap.appendChild(body);
+                frag.appendChild(wrap);
+            });
+
+            tree.innerHTML = '';
+            tree.appendChild(frag);
+        }
+
+        // 首屏组织一次
+        organizeChapters();
+
         // ===== 章节目录懒加载 =====
         // 几百章的书首屏只渲染前 visible_chapters 条，剩下的点按钮按批拉取。
         // 拉回来的 HTML 由服务端用同一份 _chapter_items.html 渲染，
@@ -436,6 +555,8 @@
                     if (!data.success) throw new Error(data.message || '加载失败');
 
                     tree.insertAdjacentHTML('beforeend', data.html);
+                    // 新拉回的是扁平条目，重新按一级分组 + 两栏；折叠状态从 sessionStorage 恢复
+                    organizeChapters();
                     moreBtn.dataset.offset = data.next_offset;
                     if (data.has_more) {
                         moreBtn.disabled = false;
