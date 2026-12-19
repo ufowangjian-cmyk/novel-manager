@@ -2469,6 +2469,9 @@ body.dark-mode .random-refresh-btn:disabled {
 .random-cover-empty[data-chars="3"] { font-size: 1.75rem; }
 .random-cover-empty[data-chars="4"] { font-size: 1.45rem; }
 .random-cover-empty[data-chars="5"] { font-size: 1.3rem; }
+/* 2026-12-19 补上 6 字档：cover_excerpt 上限就是 6 字，原先只到 5 档，
+   6 字落到基础 1.26rem，比 5 字的 1.3rem 还大，档位是断的 */
+.random-cover-empty[data-chars="6"] { font-size: 1.15rem; }
 
 /* 2026-12-19 占位封面换成手绘矢量版（底色 #3F4C27、描边 #C7AE63）后，
    深浅两模式共用同一张图，原先针对位图白花纹的 body.dark-mode 压暗补丁已撤掉。 */
@@ -2551,9 +2554,11 @@ body.dark-mode .random-refresh-btn:disabled {
         margin-top: 0;
     }
 
-    .random-cover-initial {
-        font-size: 1.9rem;
-    }
+    /* 2026-12-19 删掉旧规则 .random-cover-initial { font-size: 1.9rem }
+       —— 那是「占位封面只显示书名首字」时代给单字放大的。正文改成 4~6 字后，
+       这条在手机端把 1.9rem(30.4px) 硬盖在父级 data-chars 档位之上，
+       span 的字号不继承父级，6 字每行只能塞 3 个、宽度撑满整个封面。
+       现在字号统一由 .random-cover-empty[data-chars] 管，桌面/手机同一套口径。 */
 
     /* 移动端标签只留前 5 个，剩下的用「+N」表示。
        选择器限定为 a.tag-badge，计数徽章是 <span> 不受影响。 */
