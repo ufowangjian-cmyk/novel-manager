@@ -2449,6 +2449,17 @@ body.dark-mode .random-refresh-btn:disabled {
     color: #fff;
 }
 
+/* 2026-12-19 深色模式下占位封面过亮：白花纹在 108~128px 的缩略尺寸下占了
+   大半面积，把整张图的平均亮度拉高，和 --dark-bg-card 的卡片底不协调。
+   只加深色规则、不动底图：在图片上叠一层暗罩压亮度，浅色模式完全不受影响；
+   口径与本机版 desktop 仓库的两条规则一致。 */
+body.dark-mode .random-cover-empty {
+    background:
+        linear-gradient(rgba(10, 18, 12, 0.55), rgba(10, 18, 12, 0.55)),
+        url('/static/images/cover-placeholder.webp') center / cover no-repeat,
+        linear-gradient(150deg, var(--color-primary-light), var(--color-primary-dark));
+}
+
 .random-cover-initial {
     font-size: 2.4rem;
     font-weight: 700;
