@@ -1063,6 +1063,15 @@ td:nth-child(6) a {
     .random-card .random-tags {
         flex-wrap: nowrap;
         align-items: center;
+        min-width: 0;
+    }
+
+    /* 桌面基础规则 `.random-tags .tags-scroll { display:contents }` 特异性更高，
+       移动端必须显式覆盖回 flex，否则横滑容器被取消、标签直接成为 .random-tags
+       的 flex item，长标签会把整行撑出卡片。 */
+    .random-card .random-tags .tags-scroll {
+        display: flex;
+        min-width: 0;
     }
 
     /* 移动端卡片不提供「标记已读」入口：一次也没用过，
