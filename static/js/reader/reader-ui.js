@@ -1014,31 +1014,31 @@
                 separatorDisplay = '<span class="ell-d">…</span><span class="ell-d">…</span>';
             }
             // 1. 点类
-            else if (/^[○●◎·•]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[○●◎·•。・]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'dot';
-                separatorDisplay = '·  ·  ·  ·  ·  ·';
+                separatorDisplay = '<span class="sep-dot"></span><span class="sep-dot"></span><span class="sep-dot"></span>';
             }
             // 2. 星类
-            else if (/^[＊*※◇♦♢★☆]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[＊*※◇♦♢★☆❖✧⋆✽❋⁂﹡]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'star';
-                separatorDisplay = '✦  ✦  ✦  ✦  ✦';
+                separatorDisplay = '<span class="sep-mark">✦</span>';
             }
             // 3. 线类
-            else if (/^[~～—–─＝=_\-]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[~～—–─━▬■□≡=＝_－＿#＃\/／\\|｜+＋\-]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'line';
                 separatorDisplay = '';
             }
             // 4. 花类
-            else if (/^[♡♥☀☁☂✿❀🌸♪♫♩→←↑↓]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[♡♥☀☁☂☃✿❀🌸🌺🌻💐♪♫♩♬→←↑↓↔⇒]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'flower';
-                separatorDisplay = '✧  ✧  ✧  ✧  ✧';
+                separatorDisplay = '<span class="sep-mark">✧</span>';
             }
-            // 5. 通用 fallback
+            // 5. 通用 fallback：任一分隔符字符凑成的一整行（≥2 个）一律按点渲染
             else {
-                const separatorChars = '[○●◎\\.·•＊*◇♦♢★☆~～—–─＝=_\\-♡♥☀☁☂✿❀🌸♪♫♩→←↑↓]';
-                if (new RegExp(`^${separatorChars}{2,}$`).test(textWithoutSpaces)) {
+                const mixedSeparator = /^[○●◎·•。・＊*◇♦♢★☆❖✧⋆✽❋⁂﹡~～—–─━▬■□≡=＝_－＿#＃\/／\\|｜+＋\-♡♥☀☁☂☃✿❀🌸🌺🌻💐♪♫♩♬→←↑↓↔⇒]{2,}$/;
+                if (mixedSeparator.test(textWithoutSpaces)) {
                     separatorType = 'dot';
-                    separatorDisplay = '·  ·  ·  ·  ·  ·';
+                    separatorDisplay = '<span class="sep-dot"></span><span class="sep-dot"></span><span class="sep-dot"></span>';
                 }
             }
             if (separatorType) {
