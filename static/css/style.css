@@ -986,7 +986,11 @@ td:nth-child(6) a {
         min-width: 0;
         overflow-x: auto;
         scrollbar-width: none;
-        /* 右端 20px 渐隐：提示后面还有内容可滑 */
+    }
+
+    /* 右端 20px 渐隐只在内容真溢出时加（由 main.js 的
+       updateTagsScrollMasks 切 .has-overflow）。标签都能放下时不该蒙一层。 */
+    .tags-scroll.has-overflow {
         mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
     }
 

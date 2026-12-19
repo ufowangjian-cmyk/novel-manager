@@ -1,3 +1,14 @@
+// 横滑标签的右端渐隐只在内容真溢出时显示：标签都放得下时蒙板不该盖住胶囊。
+// CSS 里 .tags-scroll 默认不带 mask，只有 .has-overflow 才加。
+function updateTagsScrollMasks(root) {
+    const scope = root || document;
+    if (!scope.querySelectorAll) return;
+    scope.querySelectorAll('.tags-scroll').forEach(function (el) {
+        // 留 1px 容差，避免亚像素取整把「刚好放下」误判成溢出
+        el.classList.toggle('has-overflow', el.scrollWidth - el.clientWidth > 1);
+    });
+}
+
 // ===== 骨架屏加载 =====
 function showSkeleton() {
     const tableWrapper = document.querySelector('.table-wrapper');
@@ -867,6 +878,7 @@ const RandomNovel = (function () {
         const body = el('randomCardBody');
         if (!body || !novel) return;
         body.innerHTML = buildRandomCardHTML(novel);
+        updateTagsScrollMasks(body);
         currentWorkId = novel.work_id || '';
         freezeAnimatedCover(body.querySelector('.random-cover'));
     }
@@ -1601,10 +1613,14 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(formatNovelTitlesAndHighlight, 200);
     if (typeof RecentReads !== 'undefined') RecentReads.init();
     if (typeof RandomNovel !== 'undefined') RandomNovel.init();
+    updateTagsScrollMasks();
+    // 字体/图片加载完宽度可能变，再校一次
+    window.addEventListener('load', updateTagsScrollMasks);
 
     // 优化 resize 事件
     window.addEventListener('resize', debounce(() => {
         checkScreenSizeAndDisplay();
+        updateTagsScrollMasks();
         const isMobile = window.innerWidth <= 768;
         if (window._isMobile !== undefined && window._isMobile !== isMobile) {
             reloadWithSkeleton(window.location.href);
