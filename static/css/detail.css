@@ -1155,7 +1155,7 @@ body.dark-mode .similar-item:hover {
 
 .hero-cover-empty {
     background:
-        url('/static/images/cover-placeholder.webp') center / cover no-repeat,
+        url('/static/images/cover-placeholder.svg') center / cover no-repeat,
         linear-gradient(150deg, var(--color-primary-light, #A2BC75), var(--color-green-deepest));
     color: #fff;
     font-size: 2.2rem;
@@ -1164,16 +1164,8 @@ body.dark-mode .similar-item:hover {
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
 }
 
-/* 2026-12-19 深色模式下占位封面过亮：白花纹在 108~128px 的缩略尺寸下占了
-   大半面积，把整张图的平均亮度拉高，和 --dark-bg-card 的卡片底不协调。
-   只加深色规则、不动底图：在图片上叠一层暗罩压亮度，浅色模式完全不受影响；
-   口径与本机版 desktop 仓库的两条规则一致。 */
-body.dark-mode .hero-cover-empty {
-    background:
-        linear-gradient(rgba(10, 18, 12, 0.55), rgba(10, 18, 12, 0.55)),
-        url('/static/images/cover-placeholder.webp') center / cover no-repeat,
-        linear-gradient(150deg, var(--color-primary-light, #A2BC75), var(--color-green-deepest));
-}
+/* 2026-12-19 占位封面换成手绘矢量版（底色 #3F4C27、描边 #C7AE63）后，
+   深浅两模式共用同一张图，原先针对位图白花纹的 body.dark-mode 压暗补丁已撤掉。 */
 
 .hero-cover-initial {
     user-select: none;
