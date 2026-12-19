@@ -33,6 +33,9 @@
 
 {% block content %}
 
+    {% from '_cover_excerpt.html' import cover_excerpt %}
+    {# 2026-12-19 占位封面正文改成书名开头 4~6 字，覆盖后端 pick_cover_initial() 的单字结果 #}
+    {% set cover_initial = cover_excerpt(title) %}
     <div class="container">
         {# 封面信息头：cover_url 由 find_cover_url() 决定（配图首图 → 正文外链），
            为空时退回占位样式；cover_initial 由后端 pick_cover_initial() 算好，
@@ -43,7 +46,7 @@
             <div class="hero-backbar">
                 <a href="{{ list_back_url() }}" class="hero-back">{{ icon('arrow-left', 'sm') }} 返回列表</a>
             </div>
-            <div class="hero-cover{% if not cover_url %} hero-cover-empty{% endif %}" data-initial="{{ cover_initial }}">
+            <div class="hero-cover{% if not cover_url %} hero-cover-empty{% endif %}" data-initial="{{ cover_initial }}" data-chars="{{ cover_initial|length }}">
                 {% if cover_url %}
                 <img src="{{ cover_url }}" alt="{{ title }} 封面" data-viewer loading="lazy" referrerpolicy="no-referrer" data-fallback="{{ cover_fallback|default('') }}"
                     onload="var p=this.parentElement;if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var h=p.closest('.hero');if(h)h.classList.add('cover-wide');}}"

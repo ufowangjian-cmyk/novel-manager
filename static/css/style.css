@@ -2447,16 +2447,34 @@ body.dark-mode .random-refresh-btn:disabled {
         url('/static/images/cover-placeholder.svg') center / cover no-repeat,
         linear-gradient(150deg, var(--color-primary-light), var(--color-primary-dark));
     color: #fff;
+    /* 2026-12-19 正文改成书名开头 4~6 字：字号挂在父级而不是 span 上，
+       图片 onerror 降级成纯文本（span 被移除）时也走同一套档位。 */
+    /* 默认档就是最长档：意外长度只会偏小，不会溢出 */
+    font-size: 1.26rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    padding: 6px 8px;
+    text-align: center;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    /* 4~6 字时让浏览器把行宽分匀（3+3、3+2），避免「5+1」这种孤字 */
+    text-wrap: balance;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
 }
+
+/* 字数越多字号越小：卡片封面约 108×144，6 个字靠缩字号 + 折行才放得下 */
+.random-cover-empty[data-chars="1"] { font-size: 2.4rem; }
+.random-cover-empty[data-chars="2"] { font-size: 2rem; }
+.random-cover-empty[data-chars="3"] { font-size: 1.75rem; }
+.random-cover-empty[data-chars="4"] { font-size: 1.45rem; }
+.random-cover-empty[data-chars="5"] { font-size: 1.3rem; }
 
 /* 2026-12-19 占位封面换成手绘矢量版（底色 #3F4C27、描边 #C7AE63）后，
    深浅两模式共用同一张图，原先针对位图白花纹的 body.dark-mode 压暗补丁已撤掉。 */
 
 .random-cover-initial {
-    font-size: 2.4rem;
-    font-weight: 700;
-    line-height: 1;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    /* 字号与折行交给父级 .random-cover-empty 的 data-chars 档位，这里只保留行为 */
     user-select: none;
     text-decoration: none;
 }

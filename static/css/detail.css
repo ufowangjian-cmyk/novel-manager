@@ -1158,11 +1158,26 @@ body.dark-mode .similar-item:hover {
         url('/static/images/cover-placeholder.svg') center / cover no-repeat,
         linear-gradient(150deg, var(--color-primary-light, #A2BC75), var(--color-green-deepest));
     color: #fff;
-    font-size: 2.2rem;
+    /* 2026-12-19 正文改成书名开头 4~6 字，字号按 data-chars 分档（与卡片同一套口径） */
+    /* 默认档就是最长档：意外长度只会偏小，不会溢出 */
+    font-size: 1.2rem;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    padding: 8px 10px;
+    text-align: center;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
 }
+
+/* 字数越多字号越小（hero 封面宽约 128px） */
+.hero-cover-empty[data-chars="1"] { font-size: 2.2rem; }
+.hero-cover-empty[data-chars="2"] { font-size: 1.9rem; }
+.hero-cover-empty[data-chars="3"] { font-size: 1.62rem; }
+.hero-cover-empty[data-chars="4"] { font-size: 1.4rem; }
+.hero-cover-empty[data-chars="5"] { font-size: 1.25rem; }
 
 /* 2026-12-19 占位封面换成手绘矢量版（底色 #3F4C27、描边 #C7AE63）后，
    深浅两模式共用同一张图，原先针对位图白花纹的 body.dark-mode 压暗补丁已撤掉。 */

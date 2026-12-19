@@ -17,17 +17,19 @@
      第 3 行：按钮（横跨两列）
    封面元素必须始终存在 —— 缺了它 grid 会把标题区挤进 108px 那一列。
 #}
+{% from '_cover_excerpt.html' import cover_excerpt %}
+{% set cover_text = cover_excerpt(novel.title) %}
 <div class="random-card" data-work-id="{{ novel.work_id }}">
 
     {% if novel.cover_url %}
-    <div class="random-cover" data-initial="{{ (novel.title or '书')[:1] }}">
+    <div class="random-cover" data-initial="{{ cover_text }}" data-chars="{{ cover_text|length }}">
         <a class="random-cover-link" href="{{ detail_url_with_state(novel_url_token(novel.file_path, novel.work_id)) }}" aria-label="打开详情：{{ novel.title }}"><img src="{{ novel.cover_url }}" alt="{{ novel.title }} 封面" loading="lazy" referrerpolicy="no-referrer" data-fallback="{{ novel.cover_fallback|default('') }}"
              onload="var p=this.closest('.random-cover');if(this.naturalWidth&&this.naturalHeight){var r=this.naturalWidth/this.naturalHeight;p.style.setProperty('--cover-aspect',Math.min(Math.max(r,0.62),1.35).toFixed(3));if(r>1){var c=p.closest('.random-card');if(c)c.classList.add('cover-wide');}}"
              onerror="if(this.dataset.fallback&&!this.dataset.fb2){this.dataset.fb2=1;this.src=this.dataset.fallback;return;}this.closest('a').remove();this.parentElement.classList.add('random-cover-empty');this.parentElement.textContent=this.parentElement.dataset.initial;"></a>
     </div>
     {% else %}
-    <a class="random-cover random-cover-empty" href="{{ detail_url_with_state(novel_url_token(novel.file_path, novel.work_id)) }}" aria-label="打开详情：{{ novel.title }}" data-initial="{{ (novel.title or '书')[:1] }}">
-        <span class="random-cover-initial">{{ (novel.title or '书')[:1] }}</span>
+    <a class="random-cover random-cover-empty" href="{{ detail_url_with_state(novel_url_token(novel.file_path, novel.work_id)) }}" aria-label="打开详情：{{ novel.title }}" data-initial="{{ cover_text }}" data-chars="{{ cover_text|length }}">
+        <span class="random-cover-initial">{{ cover_text }}</span>
     </a>
     {% endif %}
 
