@@ -1014,17 +1014,17 @@
                 separatorDisplay = '<span class="ell-d">…</span><span class="ell-d">…</span>';
             }
             // 1. 点类
-            else if (/^[○●◎·•。・]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[○●◎·•。・．]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'dot';
                 separatorDisplay = '<span class="sep-dot"></span><span class="sep-dot"></span><span class="sep-dot"></span>';
             }
             // 2. 星类
-            else if (/^[＊*※◇♦♢★☆❖✧⋆✽❋⁂﹡]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[＊*※◇♦♢★☆❖✧⋆✽❋⁂﹡◆]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'star';
                 separatorDisplay = '<span class="sep-mark">✦</span>';
             }
             // 3. 线类
-            else if (/^[~～—–─━▬■□≡=＝_－＿#＃\/／\\|｜+＋\-]{2,}$/.test(textWithoutSpaces)) {
+            else if (/^[~～—–─━▬■□≡█=＝_－＿#＃\/／\\|｜+＋\-]{2,}$/.test(textWithoutSpaces)) {
                 separatorType = 'line';
                 separatorDisplay = '';
             }
@@ -1035,7 +1035,7 @@
             }
             // 5. 通用 fallback：任一分隔符字符凑成的一整行（≥2 个）一律按点渲染
             else {
-                const mixedSeparator = /^[○●◎·•。・＊*◇♦♢★☆❖✧⋆✽❋⁂﹡~～—–─━▬■□≡=＝_－＿#＃\/／\\|｜+＋\-♡♥☀☁☂☃✿❀🌸🌺🌻💐♪♫♩♬→←↑↓↔⇒]{2,}$/;
+                const mixedSeparator = /^[○●◎·•。・．＊*◇♦♢★☆❖✧⋆✽❋⁂﹡◆~～—–─━▬■□≡█=＝_－＿#＃\/／\\|｜+＋\-♡♥☀☁☂☃✿❀🌸🌺🌻💐♪♫♩♬→←↑↓↔⇒]{2,}$/;
                 if (mixedSeparator.test(textWithoutSpaces)) {
                     separatorType = 'dot';
                     separatorDisplay = '<span class="sep-dot"></span><span class="sep-dot"></span><span class="sep-dot"></span>';
