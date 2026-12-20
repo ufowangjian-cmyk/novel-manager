@@ -789,7 +789,8 @@ cat static/fonts/maoken-kaishu/index.css >> static/css/font.css
 #### 方式 E：九成宫欧楷（OFL，2026-12-20 新增）
 
 上游 `gradetwo/jiuchenggong`，V8，SIL OFL 1.1（可自由嵌入与分发；保留 OFL-1.1.txt
-与 NOTICE.md，二者放在 `static/fonts/jiuchenggong/`）。4 个字重各 12,163 码位，
+与 NOTICE.md，二者放在项目根目录 `licenses/` 下，分别为 `OFL-1.1.txt` 与
+`jiuchenggong-NOTICE.md`）。4 个字重各 12,163 码位，
 共用 family 名「九成宫欧楷内置」，靠 font-weight 区分；多字重必须分子目录（分片名不含字重）。
 
 ```bash

@@ -6439,7 +6439,7 @@
  * 4 字重各 35 片，共 140 片；每片 350 码位，与其他内置字体同规格（见 DEVELOPMENT.md slice.py）。
  * 300=宋拓瘦峭 SongLean / 400=标准常规 Regular / 500=正文光学 Text / 700=明清厚重 MingBold
  * 字体文件见 /static/fonts/jiuchenggong-{songlean,regular,text,mingbold}/，
- * 授权见 /static/fonts/jiuchenggong/OFL-1.1.txt + NOTICE.md。
+ * 授权见项目根目录 licenses/ 下 OFL-1.1.txt + jiuchenggong-NOTICE.md。
  */
 @font-face {
   font-family: '九成宫欧楷内置';
