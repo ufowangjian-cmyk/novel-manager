@@ -136,6 +136,8 @@
         highlightFontBtn(val);
         syncSetDrawerSize(val);
         savePreference('font_size', val);
+        // 同步权威偏好源：无缝续读翻页后字号不回退
+        syncActivePref('fontSize', String(val));
     }
     // A- / A+ 步进
     function stepFontSize(delta) {
@@ -165,6 +167,8 @@
         localStorage.setItem('reader_font_family', fontFamily);
         // 3) 服务端保存
         savePreference('font_family', fontFamily);
+        // 4) 同步权威偏好源：无缝续读翻页后 applySavedFontSettings 读到新值（否则回退旧字体）
+        syncActivePref('fontFamily', fontFamily);
         // 4) 内置字体：显式按需下载 + 真实反馈（非内置字体立即返回 true）
         ensureBuiltinFont(fontFamily).then(ok => {
             if (ok) {
@@ -241,6 +245,8 @@
         applyScopeFont(scope, fontStack);
         localStorage.setItem('reader_' + scope + '_font_family', fontStack);
         savePreference(scope + '_font_family', fontStack);
+        // 同步权威偏好源：无缝续读翻页后新 span 才能套上新字体（否则回退旧字体/霞鹜文楷）
+        syncActivePref(SCOPE_APPKEY[scope], fontStack);
     }
     // ==================== 分元素 加粗 / 斜体 ====================
     // 作用域 = 正文(wrapper) + 标题 + reader-core 全部高亮类型
@@ -298,6 +304,8 @@
         const key = scope + (type === 'bold' ? '_bold' : '_italic');
         localStorage.setItem('reader_' + key, on ? '1' : '0');
         savePreference(key, on);
+        // 同步权威偏好源：无缝续读翻页后新 span 才能保持加粗/斜体
+        syncActivePref(STYLE_APPKEY[scope][type], on ? '1' : '0');
     }
     function syncStyleBtn(scope, type, on) {
         const btn = document.querySelector('.set-bi[data-scope="' + scope + '"][data-style="' + type + '"]');
@@ -419,6 +427,9 @@
             savePreference(scope + '_italic', '');
             localStorage.removeItem('reader_' + scope + '_bold');
             localStorage.removeItem('reader_' + scope + '_italic');
+            // 同步权威偏好源：翻页后回退到配置默认，而不是旧快照里的加粗/斜体
+            syncActivePref(STYLE_APPKEY[scope].bold, '');
+            syncActivePref(STYLE_APPKEY[scope].italic, '');
             syncStyleBtn(scope, 'bold', DEFAULT_BOLD[scope]);
             syncStyleBtn(scope, 'italic', false);
         });
@@ -739,6 +750,18 @@
         if (_serverPrefs) return { data: _serverPrefs, present: true };
         const el = document.getElementById('app-data');
         return { data: el ? el.dataset : {}, present: !!el };
+    }
+
+    // 抽屉/下拉即时改偏好后，同步「偏好权威来源」，避免无缝续读/autopager 翻页时
+    // applySavedFontSettings() 读到旧快照、把新插入的 span 套回旧字体（2026-12-20 修）。
+    // activePrefs() 优先 _serverPrefs、其次 app-data dataset，两处都要更新：
+    //   - key 为驼峰 dataset 键（如 doubleQuoteFontFamily / fontFamily / bodyBold）
+    //   - value 传字符串（与 mapPrefsToDataset / 模板注入的形状一致）
+    function syncActivePref(key, value) {
+        const v = String(value);
+        if (_serverPrefs) _serverPrefs[key] = v;
+        const el = document.getElementById('app-data');
+        if (el) el.dataset[key] = v;
     }
 
     // 把后端返回的有效偏好映射成与 app-data dataset 同形状的键（驼峰），供 applySavedFontSettings 复用。
