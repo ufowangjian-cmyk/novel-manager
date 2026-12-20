@@ -2865,6 +2865,19 @@ body.dark-mode .content-line mark.search-hit,
     white-space: nowrap;
   }
 
+  /* 字体行（字体下拉 + 字重下拉 + 斜体）：三个控件挤在一行会把字体名压到 ~87px
+     显示不全。移动端改成 label 独占一行、控件占满整行，字体下拉回到 ~179px。 */
+  .set-row--font {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .set-row--font .set-lab {
+    width: 100%;
+  }
+  .set-row--font .set-font-ctrl {
+    width: 100%;
+  }
+
   .set-select--sm {
     min-width: 78px;
     font-size: 0.78rem;

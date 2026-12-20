@@ -2599,13 +2599,11 @@ body.dark-mode .memory-detail .stat-value {
         row-gap: 10px;
     }
 
-    /* 手机端字体项要在一行里塞「下拉 + B + I」。默认右列 140px 时下拉只有 52px；
-       加到 180px 后是 92px，长字体名仍被截成「得…」。
-       这里右列给到 210px，并把 B/I 收窄到 30px、间距 6px，
-       下拉约 138px，6 字字体名（如「猫啃硬笔楷书」）能完整显示。
+    /* 手机端字体项要在一行里塞「字体下拉 + 字重下拉 + I」。字重下拉占 78px 后，
+       右列需给到 250px 才能让字体下拉留 ~130px、6 字字体名（如「猫啃硬笔楷书」）完整显示。
        只作用于 .font-grid 内的字体项，其他字段仍是 140px / 36px 原样。 */
     .font-grid > .form-group {
-        grid-template-columns: minmax(0, 1fr) 216px;
+        grid-template-columns: minmax(0, 1fr) 250px;
     }
 
     /* 通用 select 左右各 12px 内边距，窄下拉里白白吃掉 24px。
@@ -2613,6 +2611,14 @@ body.dark-mode .memory-detail .stat-value {
     .font-grid .set-font-ctrl select {
         padding-left: 6px;
         padding-right: 6px;
+    }
+
+    /* 配置页字重下拉窄化（全局 .set-weight 是 92px，配置页空间更紧） */
+    .font-grid .set-weight {
+        flex: 0 0 78px;
+        width: 78px;
+        padding-left: 2px;
+        padding-right: 2px;
     }
 
     .font-grid .set-font-ctrl {
