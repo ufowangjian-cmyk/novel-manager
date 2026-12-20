@@ -53,3 +53,6 @@ Thumbs.db
 *.pat
 *.token
 _backup/
+
+# 待用户确认后删除的临时文件（不进版本库）
+_to_delete/

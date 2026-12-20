@@ -786,6 +786,28 @@ cat static/fonts/maoken-kaishu/index.css >> static/css/font.css
 
 切出 22 片 woff2（3.6MB，原 TTF 6.1MB）。
 
+#### 方式 E：九成宫欧楷（OFL，2026-12-20 新增）
+
+上游 `gradetwo/jiuchenggong`，V8，SIL OFL 1.1（可自由嵌入与分发；保留 OFL-1.1.txt
+与 NOTICE.md，二者放在 `static/fonts/jiuchenggong/`）。4 个字重各 12,163 码位，
+共用 family 名「九成宫欧楷内置」，靠 font-weight 区分；多字重必须分子目录（分片名不含字重）。
+
+```bash
+CDN=https://cdn.jsdelivr.net/gh/gradetwo/jiuchenggong@main/fonts/ttf
+for w in SongLean Regular Text MingBold; do
+  curl -sL -o $w.ttf $CDN/JiuchenggongOuyangKai_V8_$w.ttf
+done
+# 字重映射：SongLean=300 / Regular=400 / Text=500 / MingBold=700，各切到独立目录
+python slice.py SongLean.ttf static/fonts/jiuchenggong-songlean  "九成宫欧楷内置" 300
+python slice.py Regular.ttf  static/fonts/jiuchenggong-regular   "九成宫欧楷内置" 400
+python slice.py Text.ttf     static/fonts/jiuchenggong-text      "九成宫欧楷内置" 500
+python slice.py MingBold.ttf static/fonts/jiuchenggong-mingbold  "九成宫欧楷内置" 700
+cat static/fonts/jiuchenggong-{songlean,regular,text,mingbold}/index.css >> static/css/font.css
+```
+
+每字重 35 片（PER=350），4 字重共 140 片约 18.7MB；单片 65–108KB，浏览器按
+unicode-range 只下用到的片。字体文件不进版本库（与其他字体一致）。
+
 #### 方式 C：未来圆（唯一没有公开下载源的）
 
 上游只以本地文件流传，没有稳定的直链。**拿到 TTF 就切，拿不到就跳过**——跳过时阅读页

@@ -630,7 +630,8 @@ window.BUILTIN_FONTS = {
     '寒蝉圆体内置': { chunked: true, label: '寒蝉圆体' },
     '得意黑内置': { chunked: true, label: '得意黑' },
     '朱雀仿宋内置': { chunked: true, label: '朱雀仿宋' },
-    '猫啃硬笔楷书内置': { chunked: true, label: '猫啃硬笔楷书' }
+    '猫啃硬笔楷书内置': { chunked: true, label: '猫啃硬笔楷书' },
+    '九成宫欧楷内置': { chunked: true, label: '九成宫欧楷' }
 };
 
 /**
