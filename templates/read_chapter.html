@@ -36,23 +36,23 @@
         data-square-bracket-font-family="{{ user_prefs.square_bracket_font_family | e }}"
         data-square-bracket-1-font-family="{{ user_prefs.square_bracket_1_font_family | e }}"
         data-hollow-bracket-font-family="{{ user_prefs.hollow_bracket_font_family | e }}"
-        data-body-bold="{{ user_prefs.body_bold | e }}"
+        data-body-weight="{{ user_prefs.body_weight | e }}"
         data-body-italic="{{ user_prefs.body_italic | e }}"
-        data-title-bold="{{ user_prefs.title_bold | e }}"
+        data-title-weight="{{ user_prefs.title_weight | e }}"
         data-title-italic="{{ user_prefs.title_italic | e }}"
-        data-double-quote-bold="{{ user_prefs.double_quote_bold | e }}"
+        data-double-quote-weight="{{ user_prefs.double_quote_weight | e }}"
         data-double-quote-italic="{{ user_prefs.double_quote_italic | e }}"
-        data-single-quote-bold="{{ user_prefs.single_quote_bold | e }}"
+        data-single-quote-weight="{{ user_prefs.single_quote_weight | e }}"
         data-single-quote-italic="{{ user_prefs.single_quote_italic | e }}"
-        data-bracket-bold="{{ user_prefs.bracket_bold | e }}"
+        data-bracket-weight="{{ user_prefs.bracket_weight | e }}"
         data-bracket-italic="{{ user_prefs.bracket_italic | e }}"
-        data-square-bracket-bold="{{ user_prefs.square_bracket_bold | e }}"
+        data-square-bracket-weight="{{ user_prefs.square_bracket_weight | e }}"
         data-square-bracket-italic="{{ user_prefs.square_bracket_italic | e }}"
-        data-square-bracket-1-bold="{{ user_prefs.square_bracket_1_bold | e }}"
+        data-square-bracket-1-weight="{{ user_prefs.square_bracket_1_weight | e }}"
         data-square-bracket-1-italic="{{ user_prefs.square_bracket_1_italic | e }}"
-        data-hollow-bracket-bold="{{ user_prefs.hollow_bracket_bold | e }}"
+        data-hollow-bracket-weight="{{ user_prefs.hollow_bracket_weight | e }}"
         data-hollow-bracket-italic="{{ user_prefs.hollow_bracket_italic | e }}"
-        data-book-bold="{{ user_prefs.book_bold | e }}"
+        data-book-weight="{{ user_prefs.book_weight | e }}"
         data-book-italic="{{ user_prefs.book_italic | e }}"
         data-book-font-family="{{ user_prefs.book_font_family | e }}"
         data-gallery-min="{{ user_prefs.get('gallery_min_images', 3) }}">
@@ -271,7 +271,10 @@
                     <div class="set-lab">正文字体</div>
                                         <div class="set-font-ctrl">
                         <select id="fontFamilySelect" class="set-select" onchange="setFontFamily(this.value)">{{ font_opts }}</select>
-                        <button type="button" class="set-bi" data-scope="body" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="bodyWeightSelect" class="set-weight js-weight-select" data-scope="body" data-font-id="fontFamilySelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="body" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -281,7 +284,10 @@
                         <select id="titleFontSelect" class="set-select" onchange="setScopeFont('title', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="title" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="titleWeightSelect" class="set-weight js-weight-select" data-scope="title" data-font-id="titleFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="title" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -291,7 +297,10 @@
                         <select id="doubleQuoteFontSelect" class="set-select" onchange="setScopeFont('double_quote', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="double_quote" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="double_quoteWeightSelect" class="set-weight js-weight-select" data-scope="double_quote" data-font-id="doubleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="double_quote" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -301,7 +310,10 @@
                         <select id="singleQuoteFontSelect" class="set-select" onchange="setScopeFont('single_quote', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="single_quote" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="single_quoteWeightSelect" class="set-weight js-weight-select" data-scope="single_quote" data-font-id="singleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="single_quote" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -311,7 +323,10 @@
                         <select id="bracketFontSelect" class="set-select" onchange="setScopeFont('bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="bracket" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="bracketWeightSelect" class="set-weight js-weight-select" data-scope="bracket" data-font-id="bracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="bracket" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -321,7 +336,10 @@
                         <select id="squareBracketFontSelect" class="set-select" onchange="setScopeFont('square_bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="square_bracket" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="square_bracketWeightSelect" class="set-weight js-weight-select" data-scope="square_bracket" data-font-id="squareBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="square_bracket" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -331,7 +349,10 @@
                         <select id="squareBracket1FontSelect" class="set-select" onchange="setScopeFont('square_bracket_1', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="square_bracket_1" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="square_bracket_1WeightSelect" class="set-weight js-weight-select" data-scope="square_bracket_1" data-font-id="squareBracket1FontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="square_bracket_1" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -341,7 +362,10 @@
                         <select id="hollowBracketFontSelect" class="set-select" onchange="setScopeFont('hollow_bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="hollow_bracket" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="hollow_bracketWeightSelect" class="set-weight js-weight-select" data-scope="hollow_bracket" data-font-id="hollowBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="hollow_bracket" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>
@@ -351,7 +375,10 @@
                         <select id="bookFontSelect" class="set-select" onchange="setScopeFont('book', this.value)">
                         {{ font_opts }}
                     </select>
-                        <button type="button" class="set-bi" data-scope="book" data-style="bold" aria-pressed="false" onclick="toggleScopeStyle(this)">B</button>
+                        <select id="bookWeightSelect" class="set-weight js-weight-select" data-scope="book" data-font-id="bookFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                            <option value="400">常规</option>
+                            <option value="700">加粗</option>
+                        </select>
                         <button type="button" class="set-bi" data-scope="book" data-style="italic" aria-pressed="false" onclick="toggleScopeStyle(this)">I</button>
                     </div>
                 </div>

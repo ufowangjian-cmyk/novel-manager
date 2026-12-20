@@ -1230,6 +1230,14 @@ body.dark-mode .admin-section-note {
     max-width: 100%;
 }
 
+/* 字重下拉：固定窄宽，不与字体下拉平分空间（2026-12-20 字重可调） */
+.set-weight {
+    flex: 0 0 92px !important;
+    width: 92px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
 /* B / I 切换按钮。
    注意：.set-bi 不是 .form-group input/select，吃不到表单控件那条深色规则
    （body.dark-mode .form-group select）；而 --bg-card/--text-primary 在深色令牌里

@@ -179,6 +179,8 @@
             // 让用户明白当前看到的是系统字体而非"字体没生效"
             console.warn('内置字体不可用，已回退到系统字体');
         });
+        // 正文字体变化 → 联动刷新正文字重下拉
+        refreshWeightSelect(document.getElementById('bodyWeightSelect'), fontFamily);
     }
     // ==================== 分元素字体 / 颜色（标题/正文/引号/括号） ====================
     // 标题默认字体（与 reader.css 中 .chapter-title 的硬设保持一致，便于「恢复默认」时还原）
@@ -247,28 +249,68 @@
         savePreference(scope + '_font_family', fontStack);
         // 同步权威偏好源：无缝续读翻页后新 span 才能套上新字体（否则回退旧字体/霞鹜文楷）
         syncActivePref(SCOPE_APPKEY[scope], fontStack);
+        // 字体变化 → 联动刷新该作用域字重下拉
+        refreshWeightSelect(document.getElementById(scope + 'WeightSelect'), fontStack);
     }
-    // ==================== 分元素 加粗 / 斜体 ====================
+    // ==================== 分元素 字重 / 斜体 ====================
     // 作用域 = 正文(wrapper) + 标题 + reader-core 全部高亮类型
     const STYLE_SELECTORS = Object.assign({ body: '.reading-content' }, SCOPE_SELECTORS);
     const STYLE_SCOPES = Object.keys(STYLE_SELECTORS);
     const STYLE_APPKEY = {
-        body:             { bold: 'bodyBold',            italic: 'bodyItalic' },
-        title:            { bold: 'titleBold',           italic: 'titleItalic' },
-        double_quote:     { bold: 'doubleQuoteBold',     italic: 'doubleQuoteItalic' },
-        single_quote:     { bold: 'singleQuoteBold',     italic: 'singleQuoteItalic' },
-        bracket:          { bold: 'bracketBold',         italic: 'bracketItalic' },
-        square_bracket:   { bold: 'squareBracketBold',   italic: 'squareBracketItalic' },
-        square_bracket_1: { bold: 'squareBracket1Bold',  italic: 'squareBracket1Italic' },
-        hollow_bracket:   { bold: 'hollowBracketBold',   italic: 'hollowBracketItalic' },
-        book:             { bold: 'bookBold',            italic: 'bookItalic' },
+        body:             { weight: 'bodyWeight',            italic: 'bodyItalic' },
+        title:            { weight: 'titleWeight',           italic: 'titleItalic' },
+        double_quote:     { weight: 'doubleQuoteWeight',     italic: 'doubleQuoteItalic' },
+        single_quote:     { weight: 'singleQuoteWeight',     italic: 'singleQuoteItalic' },
+        bracket:          { weight: 'bracketWeight',         italic: 'bracketItalic' },
+        square_bracket:   { weight: 'squareBracketWeight',   italic: 'squareBracketItalic' },
+        square_bracket_1: { weight: 'squareBracket1Weight',  italic: 'squareBracket1Italic' },
+        hollow_bracket:   { weight: 'hollowBracketWeight',   italic: 'hollowBracketItalic' },
+        book:             { weight: 'bookWeight',            italic: 'bookItalic' },
     };
-    // 默认加粗：跟随各作用域 CSS 现状（粗的保持粗，避免升级回归）
-    const DEFAULT_BOLD = {
-        body: false, title: true, double_quote: false, single_quote: false,
-        bracket: false, square_bracket: true, square_bracket_1: false,
-        hollow_bracket: true, book: true,
+    // 默认字重：跟随各作用域 CSS 现状（粗的保持粗，避免升级回归）
+    const DEFAULT_WEIGHT = {
+        body: 400, title: 700, double_quote: 400, single_quote: 400,
+        bracket: 400, square_bracket: 700, square_bracket_1: 400,
+        hollow_bracket: 700, book: 700,
     };
+    // 字体 family → 可选字重档位（只列字体真实存在的档位；单档字体给常规/加粗两项）。
+    // key 用 font.css 里 @font-face 注册的 family 名；value 为 [{w,label}]。
+    const FONT_WEIGHTS = {
+        '九成宫欧楷内置': [{w:300,label:'宋拓瘦峭 300'},{w:400,label:'常规 400'},{w:500,label:'光学 500'},{w:700,label:'厚重 700'}],
+        '思源黑体内置':   [{w:300,label:'细 300'},{w:400,label:'常规 400'},{w:500,label:'中等 500'},{w:700,label:'加粗 700'},{w:900,label:'黑 900'}],
+        '思源宋体内置':   [{w:300,label:'细 300'},{w:400,label:'常规 400'},{w:500,label:'中等 500'},{w:700,label:'加粗 700'},{w:900,label:'黑 900'}],
+        '霞鹜文楷内置':   [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}],
+        '未来圆内置':     [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}],
+    };
+    const DEFAULT_WEIGHT_OPTIONS = [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}];
+    // 从字体栈里挑出第一个登记了字重档位的 family，返回其档位表。
+    function weightsForFont(fontStack) {
+        if (!fontStack) return DEFAULT_WEIGHT_OPTIONS;
+        const names = String(fontStack).match(/'([^']+)'/g) || [];
+        for (const raw of names) {
+            const fam = raw.replace(/'/g, '');
+            if (FONT_WEIGHTS[fam]) return FONT_WEIGHTS[fam];
+        }
+        return DEFAULT_WEIGHT_OPTIONS;
+    }
+    // 按当前字体重建某个字重下拉的选项，并保留/校正当前值。
+    function refreshWeightSelect(sel, fontStack) {
+        if (!sel) return;
+        const opts = weightsForFont(fontStack);
+        const cur = Number(sel.dataset.cur || sel.value || 400);
+        sel.innerHTML = '';
+        opts.forEach(o => {
+            const opt = document.createElement('option');
+            opt.value = String(o.w);
+            opt.textContent = o.label;
+            sel.appendChild(opt);
+        });
+        // 当前值若不在档位里，就近取最接近的一档
+        let best = opts[0], bestD = Infinity;
+        opts.forEach(o => { const d = Math.abs(o.w - cur); if (d < bestD) { bestD = d; best = o; } });
+        sel.value = String(best.w);
+        sel.dataset.cur = String(best.w);
+    }
     function readBool(appVal, lsVal, def) {
         const a = (appVal === undefined || appVal === null) ? null : String(appVal).toLowerCase();
         if (a === 'true' || a === '1') return true;
@@ -279,33 +321,45 @@
     }
     // 是否有显式保存值（app-data 或 localStorage 非空）
     function hasVal(v) { return v !== undefined && v !== null && v !== ''; }
-    // 把某个作用域的加粗/斜体应用到对应 DOM。
-    // on=true/false 显式设为 bold/italic/normal（!important 覆盖）；
-    // on===null 表示「交还 CSS 默认」——移除内联样式，保留 reader.css 中写死的斜体/字重。
+    // 把某个作用域的字重/斜体应用到对应 DOM。
+    // type=weight: on 为字重数值（400/500/700…），设置 font-weight；null=交还 CSS 默认。
+    // type=italic: on=true/false 设置 italic/normal；null=交还 CSS 默认。
     function applyScopeStyle(scope, type, on) {
         const sel = STYLE_SELECTORS[scope];
         if (!sel) return;
-        const prop = type === 'bold' ? 'font-weight' : 'font-style';
+        const prop = type === 'weight' ? 'font-weight' : 'font-style';
         const val = on === null ? null
-            : (on ? (type === 'bold' ? 'bold' : 'italic') : 'normal');
+            : (type === 'weight' ? String(on) : (on ? 'italic' : 'normal'));
         document.querySelectorAll(sel).forEach(el => {
             if (val === null) el.style.removeProperty(prop);
             else el.style.setProperty(prop, val, 'important');
         });
     }
-    // 模板按钮调用：切换 + 记忆 + 落库
+    // 斜体按钮（字重已改用下拉，此函数只处理 italic）
     function toggleScopeStyle(btn) {
         const scope = btn.dataset.scope;
-        const type = btn.dataset.style; // bold | italic
         const on = !btn.classList.contains('on');
         btn.classList.toggle('on', on);
         btn.setAttribute('aria-checked', on ? 'true' : 'false');
-        applyScopeStyle(scope, type, on);
-        const key = scope + (type === 'bold' ? '_bold' : '_italic');
-        localStorage.setItem('reader_' + key, on ? '1' : '0');
-        savePreference(key, on);
-        // 同步权威偏好源：无缝续读翻页后新 span 才能保持加粗/斜体
-        syncActivePref(STYLE_APPKEY[scope][type], on ? '1' : '0');
+        applyScopeStyle(scope, 'italic', on);
+        localStorage.setItem('reader_' + scope + '_italic', on ? '1' : '0');
+        savePreference(scope + '_italic', on);
+        syncActivePref(STYLE_APPKEY[scope].italic, on ? '1' : '0');
+    }
+    // 字重下拉调用：应用 + 记忆 + 落库（数值）
+    function setScopeWeight(sel) {
+        const scope = sel.dataset.scope;
+        const w = Number(sel.value) || 400;
+        sel.dataset.cur = String(w);
+        applyScopeStyle(scope, 'weight', w);
+        localStorage.setItem('reader_' + scope + '_weight', String(w));
+        savePreference(scope + '_weight', w);
+        syncActivePref(STYLE_APPKEY[scope].weight, String(w));
+    }
+    // 字体下拉变化时，联动刷新对应字重下拉（阅读抽屉）
+    function onScopeFontChange(scope, fontStack) {
+        const sel = document.getElementById(scope + 'WeightSelect');
+        if (sel) refreshWeightSelect(sel, fontStack);
     }
     function syncStyleBtn(scope, type, on) {
         const btn = document.querySelector('.set-bi[data-scope="' + scope + '"][data-style="' + type + '"]');
@@ -419,18 +473,19 @@
             setScopeFont(scope, def);
             syncSel(scopeSelectId(scope), def);
         });
-        // 加粗/斜体 一并恢复默认：清除显式设置，回到配置默认值（DEFAULT_BOLD），不再交还 CSS
+        // 字重/斜体 一并恢复默认：清除显式设置，回到配置默认值（DEFAULT_WEIGHT）
         STYLE_SCOPES.forEach(scope => {
-            applyScopeStyle(scope, 'bold', DEFAULT_BOLD[scope]);
+            applyScopeStyle(scope, 'weight', DEFAULT_WEIGHT[scope]);
             applyScopeStyle(scope, 'italic', false);
-            savePreference(scope + '_bold', '');
+            savePreference(scope + '_weight', '');
             savePreference(scope + '_italic', '');
-            localStorage.removeItem('reader_' + scope + '_bold');
+            localStorage.removeItem('reader_' + scope + '_weight');
             localStorage.removeItem('reader_' + scope + '_italic');
-            // 同步权威偏好源：翻页后回退到配置默认，而不是旧快照里的加粗/斜体
-            syncActivePref(STYLE_APPKEY[scope].bold, '');
+            // 同步权威偏好源：翻页后回退到配置默认
+            syncActivePref(STYLE_APPKEY[scope].weight, '');
             syncActivePref(STYLE_APPKEY[scope].italic, '');
-            syncStyleBtn(scope, 'bold', DEFAULT_BOLD[scope]);
+            const wsel = document.getElementById(scope + 'WeightSelect');
+            if (wsel) { wsel.dataset.cur = String(DEFAULT_WEIGHT[scope]); wsel.value = String(DEFAULT_WEIGHT[scope]); }
             syncStyleBtn(scope, 'italic', false);
         });
         showFontTip('已恢复默认');
@@ -773,7 +828,7 @@
         FONT_SCOPES.forEach(scope => { m[SCOPE_APPKEY[scope]] = eff[scope + '_font_family'] || ''; });
         STYLE_SCOPES.forEach(scope => {
             const ak = STYLE_APPKEY[scope];
-            m[ak.bold] = (eff[scope + '_bold'] != null) ? String(eff[scope + '_bold']) : '';
+            m[ak.weight] = (eff[scope + '_weight'] != null) ? String(eff[scope + '_weight']) : '';
             m[ak.italic] = (eff[scope + '_italic'] != null) ? String(eff[scope + '_italic']) : '';
         });
         return m;
@@ -831,29 +886,34 @@
             syncSel(scopeSelectId(scope), val);
         });
 
-        // 加粗 / 斜体：以配置为准（服务端合并的全局默认 + 管理员默认值 + 用户覆盖），
-        // 始终注入内联 !important，作为唯一权威，不再依赖 reader.css 写死的字重/斜体。
-        // 未显式设置时回退到配置默认值 DEFAULT_BOLD/false（而非 CSS），确保「管理员/默认设置」一定生效。
+        // 字重 / 斜体：以配置为准（服务端合并的全局默认 + 管理员默认值 + 用户覆盖），
+        // 始终注入内联 !important，作为唯一权威。字重为数值（400/500/700…）。
         STYLE_SCOPES.forEach(scope => {
             const ak = STYLE_APPKEY[scope];
-            const appB = appData[ak.bold], lsB = localStorage.getItem('reader_' + scope + '_bold');
+            const appW = appData[ak.weight], lsW = localStorage.getItem('reader_' + scope + '_weight');
             const appI = appData[ak.italic], lsI = localStorage.getItem('reader_' + scope + '_italic');
-            let bold, italic;
+            let weight, italic;
             if (appPresent) {
-                const boldExplicit = hasVal(appB);
-                bold = boldExplicit ? readBool(appB, null, DEFAULT_BOLD[scope]) : DEFAULT_BOLD[scope];
+                weight = hasVal(appW) ? (Number(appW) || DEFAULT_WEIGHT[scope]) : DEFAULT_WEIGHT[scope];
                 const italicExplicit = hasVal(appI);
                 italic = italicExplicit ? readBool(appI, null, false) : false;
             } else {
-                const boldExplicit = lsB !== null;
-                bold = boldExplicit ? readBool(null, lsB, DEFAULT_BOLD[scope]) : DEFAULT_BOLD[scope];
+                weight = (lsW !== null && lsW !== '') ? (Number(lsW) || DEFAULT_WEIGHT[scope]) : DEFAULT_WEIGHT[scope];
                 const italicExplicit = lsI !== null;
                 italic = italicExplicit ? readBool(null, lsI, false) : false;
             }
-            applyScopeStyle(scope, 'bold', bold);
+            applyScopeStyle(scope, 'weight', weight);
             applyScopeStyle(scope, 'italic', italic);
-            // 按钮反映实际生效值（bold/italic 恒为配置值，不会为 null）
-            syncStyleBtn(scope, 'bold', bold);
+            // 字重下拉：按当前字体重建档位，并落到生效值；斜体按钮反映实际值
+            const wsel = document.getElementById(scope + 'WeightSelect');
+            if (wsel) {
+                const fk = scope === 'body' ? null : SCOPE_APPKEY[scope];
+                const fontStack = scope === 'body' ? finalBody
+                    : (appPresent ? (appData[fk] || '') : (localStorage.getItem('reader_' + scope + '_font_family') || ''));
+                refreshWeightSelect(wsel, fontStack);
+                wsel.value = String(weight);
+                wsel.dataset.cur = String(weight);
+            }
             syncStyleBtn(scope, 'italic', italic);
         });
 
@@ -1212,6 +1272,9 @@
         if (e.key && e.key.indexOf('reader_') === 0) scheduleRefreshPrefs();
     });
     window.setScopeFont = setScopeFont;
+    window.setScopeWeight = setScopeWeight;
+    window.refreshWeightSelect = refreshWeightSelect;
+    window.onScopeFontChange = onScopeFontChange;
     window.toggleScopeStyle = toggleScopeStyle;
     // 供阅读页初始化时调用：加载完成后主动从服务器拉一次最新偏好，
     // 覆盖可能被浏览器缓存的 app-data（修复「配置页改完、重新打开阅读页仍显示旧字体」）。

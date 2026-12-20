@@ -271,11 +271,11 @@ CONFIG_SAVE_WHITELIST = {
     'font_family', 'title_font_family', 'double_quote_font_family',
     'single_quote_font_family', 'bracket_font_family', 'square_bracket_font_family',
     'square_bracket_1_font_family', 'hollow_bracket_font_family', 'book_font_family',
-    'body_bold', 'body_italic', 'title_bold', 'title_italic',
-    'double_quote_bold', 'double_quote_italic', 'single_quote_bold', 'single_quote_italic',
-    'bracket_bold', 'bracket_italic', 'square_bracket_bold', 'square_bracket_italic',
-    'square_bracket_1_bold', 'square_bracket_1_italic', 'hollow_bracket_bold',
-    'hollow_bracket_italic', 'book_bold', 'book_italic',
+    'body_weight', 'body_italic', 'title_weight', 'title_italic',
+    'double_quote_weight', 'double_quote_italic', 'single_quote_weight', 'single_quote_italic',
+    'bracket_weight', 'bracket_italic', 'square_bracket_weight', 'square_bracket_italic',
+    'square_bracket_1_weight', 'square_bracket_1_italic', 'hollow_bracket_weight',
+    'hollow_bracket_italic', 'book_weight', 'book_italic',
 }
 
 def load_or_create_secret_key():
@@ -801,15 +801,15 @@ READER_PREF_DEFAULTS = {
     'hollow_bracket_font_family': '',   # 空 = 跟随正文（空心括号 〖〗）
     'book_font_family': '',             # 空 = 跟随正文（书名号 《》）
     # —— 分元素 加粗/斜体：默认跟随各作用域 CSS 现状（粗的保持粗），避免升级后改变外观 ——
-    'body_bold': False,            'body_italic': False,
-    'title_bold': True,            'title_italic': False,          # 标题默认就粗（保持）
-    'double_quote_bold': False,    'double_quote_italic': False,
-    'single_quote_bold': False,    'single_quote_italic': False,
-    'bracket_bold': False,         'bracket_italic': False,        # 圆括号默认 normal
-    'square_bracket_bold': True,   'square_bracket_italic': False,  # 方头括号默认粗
-    'square_bracket_1_bold': False,'square_bracket_1_italic': False,# 方括号默认 normal
-    'hollow_bracket_bold': True,   'hollow_bracket_italic': False,  # 空心括号默认 semibold→粗
-    'book_bold': True,             'book_italic': False,           # 书名号默认 medium→粗
+    'body_weight': 400,            'body_italic': False,
+    'title_weight': 700,            'title_italic': False,          # 标题默认就粗（保持）
+    'double_quote_weight': 400,    'double_quote_italic': False,
+    'single_quote_weight': 400,    'single_quote_italic': False,
+    'bracket_weight': 400,         'bracket_italic': False,        # 圆括号默认 normal
+    'square_bracket_weight': 700,   'square_bracket_italic': False,  # 方头括号默认粗
+    'square_bracket_1_weight': 400,'square_bracket_1_italic': False,# 方括号默认 normal
+    'hollow_bracket_weight': 700,   'hollow_bracket_italic': False,  # 空心括号默认 semibold→粗
+    'book_weight': 700,             'book_italic': False,           # 书名号默认 medium→粗
 }
 
 # 用户偏好/用户表写盘：跨进程「读最新 → 改 → 写」锁。
@@ -9610,11 +9610,11 @@ def api_save_preferences():
         'title_font_family', 'double_quote_font_family', 'single_quote_font_family', 'bracket_font_family',
         'square_bracket_font_family', 'square_bracket_1_font_family', 'hollow_bracket_font_family', 'book_font_family',
         # 分元素 加粗/斜体（正文 + 标题 + reader-core 全部高亮类型）
-        'body_bold', 'body_italic', 'title_bold', 'title_italic',
-        'double_quote_bold', 'double_quote_italic', 'single_quote_bold', 'single_quote_italic',
-        'bracket_bold', 'bracket_italic', 'square_bracket_bold', 'square_bracket_italic',
-        'square_bracket_1_bold', 'square_bracket_1_italic', 'hollow_bracket_bold', 'hollow_bracket_italic',
-        'book_bold', 'book_italic',
+        'body_weight', 'body_italic', 'title_weight', 'title_italic',
+        'double_quote_weight', 'double_quote_italic', 'single_quote_weight', 'single_quote_italic',
+        'bracket_weight', 'bracket_italic', 'square_bracket_weight', 'square_bracket_italic',
+        'square_bracket_1_weight', 'square_bracket_1_italic', 'hollow_bracket_weight', 'hollow_bracket_italic',
+        'book_weight', 'book_italic',
     }
 
     prefs_to_save = {k: v for k, v in data.items() if k in ALLOWED_KEYS}

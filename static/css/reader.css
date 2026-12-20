@@ -769,6 +769,21 @@ body.is-drag-scrolling * {
   min-width: 88px;
 }
 
+/* 字重下拉：窄宽、不伸展，样式对齐 .set-select（2026-12-20 字重可调） */
+.set-weight {
+  flex: 0 0 92px;
+  width: 92px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--reader-border-primary);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
 /* 开关 */
 .set-switch {
   flex-shrink: 0;

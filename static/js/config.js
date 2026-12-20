@@ -87,7 +87,7 @@ function formatFontName(fontFamily) {
 
 // ========== 阅读偏好里的分元素字体 ==========
 // 阅读页支持「正文 + 8 个作用域」各自选字体，还能各自开关粗体/斜体
-// （key 形如 title_font_family / title_bold），配置页原来只显示正文那一个，
+// （key 形如 title_font_family / title_weight），配置页原来只显示正文那一个，
 // 会把用户设的标题、引号、括号字体全丢掉。
 const FONT_SCOPE_LABELS = [
     ['', '正文'],
@@ -113,7 +113,10 @@ function buildFontRows(prefs) {
 
         const styleKey = scope || 'body';
         const marks = [];
-        if (prefs[styleKey + '_bold']) marks.push('粗');
+        const w = Number(prefs[styleKey + '_weight']);
+        if (w >= 700) marks.push('粗');
+        // 可变字体的中间档（500/600）也标出来，体现字重可调
+        else if (w >= 500) marks.push('中');
         if (prefs[styleKey + '_italic']) marks.push('斜');
 
         rows.push('<div>' + label + '：' + formatFontName(family || '') +
@@ -359,7 +362,7 @@ function renderUserList(users, container, records) {
         const isCurrentUser = (user.key === USER_KEY);
 
         html += `
-                    <div class="user-account-item" data-username="${user.key.replace(/'/g, "\\'")}" style="background: rgba(255,255,255,0.05); border-radius: 8px; padding: 10px; margin-bottom: 8px;">
+                    <div class="user-account-item" data-username="${user.key.replace(/'/g, "\'")}" style="background: rgba(255,255,255,0.05); border-radius: 8px; padding: 10px; margin-bottom: 8px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(90, 143, 76, 0.25); padding: 2px 10px 2px 4px; border-radius: 12px; font-size: 11px;"><span class="user-avatar user-avatar--sm" style="--av-color: ${user.avatar_color || '#7BA05B'}">${icon(user.avatar_icon || 'user', 'xs')}</span>${escapeHtml(user.user_id || user.key)}</span>
@@ -573,7 +576,7 @@ function showEditUserModal(userKey, role, userId, preferences = {}, avatarSeed =
                                     <div>${icon('clock', 'xs')} 最近阅读：${escapeHtml(last)}</div>
                                 </div>
                                 <button type="button" class="btn btn-danger btn-compact"
-                                    onclick="clearRecordsForUser('${escapedUserId.replace(/'/g, "\\'")}', this)">
+                                    onclick="clearRecordsForUser('${escapedUserId.replace(/'/g, "\'")}', this)">
                                     ${icon('trash-2', 'sm')} 清除阅读记录
                                 </button>`;
                             })()}
@@ -583,7 +586,7 @@ function showEditUserModal(userKey, role, userId, preferences = {}, avatarSeed =
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-danger" style="margin-right: auto;"
-                            onclick="deleteUserFromModal('${escapedUserKey.replace(/'/g, "\\'")}')">
+                            onclick="deleteUserFromModal('${escapedUserKey.replace(/'/g, "\'")}')">
                             ${icon('trash-2', 'sm')} 删除用户
                         </button>
                         <button class="btn btn-secondary"onclick="this.closest('.modal').remove()">取消</button>
@@ -811,12 +814,58 @@ const PREF_FIELDS = {
            'default_sort_by', 'default_sort_order', 'date_format'],
     bool: ['auto_save_progress', 'show_word_count', 'indent_paragraph',
            'auto_next_page', 'auto_next_chapter',
-           'body_bold', 'body_italic', 'title_bold', 'title_italic',
-           'double_quote_bold', 'double_quote_italic', 'single_quote_bold', 'single_quote_italic',
-           'bracket_bold', 'bracket_italic', 'square_bracket_bold', 'square_bracket_italic',
-           'square_bracket_1_bold', 'square_bracket_1_italic', 'hollow_bracket_bold', 'hollow_bracket_italic',
-           'book_bold', 'book_italic']
+           'body_italic', 'title_italic', 'double_quote_italic', 'single_quote_italic',
+           'bracket_italic', 'square_bracket_italic', 'square_bracket_1_italic',
+           'hollow_bracket_italic', 'book_italic'],
+    // 字重：数值下拉（400/500/700…），空串 = 跟随默认
+    weight: ['body_weight', 'title_weight', 'double_quote_weight', 'single_quote_weight',
+             'bracket_weight', 'square_bracket_weight', 'square_bracket_1_weight',
+             'hollow_bracket_weight', 'book_weight']
 };
+
+// ========== 字重档位（与阅读页 reader-ui.js 保持一致）==========
+// family → [{w,label}]，只列字体真实存在的档位；单档字体给常规/加粗两项。
+const WEIGHT_FONT_TABLE = {
+    '九成宫欧楷内置': [{w:300,label:'宋拓瘦峭 300'},{w:400,label:'常规 400'},{w:500,label:'光学 500'},{w:700,label:'厚重 700'}],
+    '思源黑体内置':   [{w:300,label:'细 300'},{w:400,label:'常规 400'},{w:500,label:'中等 500'},{w:700,label:'加粗 700'},{w:900,label:'黑 900'}],
+    '思源宋体内置':   [{w:300,label:'细 300'},{w:400,label:'常规 400'},{w:500,label:'中等 500'},{w:700,label:'加粗 700'},{w:900,label:'黑 900'}],
+    '霞鹜文楷内置':   [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}],
+    '未来圆内置':     [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}],
+};
+const WEIGHT_DEFAULT_OPTS = [{w:400,label:'常规 400'},{w:700,label:'加粗 700'}];
+function weightOptsFor(fontStack) {
+    if (!fontStack) return WEIGHT_DEFAULT_OPTS;
+    const names = String(fontStack).match(/'([^']+)'/g) || [];
+    for (const raw of names) {
+        const fam = raw.replace(/'/g, '');
+        if (WEIGHT_FONT_TABLE[fam]) return WEIGHT_FONT_TABLE[fam];
+    }
+    return WEIGHT_DEFAULT_OPTS;
+}
+// 按关联字体下拉重建字重下拉选项，保留并校正当前值。
+function refreshConfigWeightSelect(wsel, fontStack) {
+    if (!wsel) return;
+    const opts = weightOptsFor(fontStack);
+    const cur = Number(wsel.dataset.cur || wsel.value || 400);
+    wsel.innerHTML = '';
+    opts.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = String(o.w); opt.textContent = o.label;
+        wsel.appendChild(opt);
+    });
+    let best = opts[0], bestD = Infinity;
+    opts.forEach(o => { const d = Math.abs(o.w - cur); if (d < bestD) { bestD = d; best = o; } });
+    wsel.value = String(best.w);
+    wsel.dataset.cur = String(best.w);
+}
+// 所有 .js-weight-select：按 data-font-id 关联字体下拉重建选项
+function refreshAllWeightSelects() {
+    document.querySelectorAll('.js-weight-select').forEach(wsel => {
+        const fid = wsel.dataset.fontId;
+        const fsel = fid ? document.getElementById(fid) : null;
+        refreshConfigWeightSelect(wsel, fsel ? fsel.value : '');
+    });
+}
 
 // 9 个字体键：空值代表「跟随正文 / 跟随默认」，必须原样下发才能删掉个人覆盖
 const FONT_PREF_KEYS = new Set([
@@ -846,7 +895,7 @@ function clearReaderLocalCache() {
     const keys = ['reader_font_size', 'reader_font_family', 'reader_theme', 'reader_line_height'];
     scopes.forEach(s => {
         keys.push('reader_' + s + '_font_family');
-        keys.push('reader_' + s + '_bold');
+        keys.push('reader_' + s + '_weight');
         keys.push('reader_' + s + '_italic');
     });
     keys.forEach(k => localStorage.removeItem(k));
@@ -932,6 +981,22 @@ async function loadMyPreferences() {
             }
             if (set) delete el.dataset.unset; else el.dataset.unset = '1';
         });
+
+        // 字重下拉：先按当前字体重建档位，再回填生效值（空 = 跟随默认）
+        PREF_FIELDS.weight.forEach(key => {
+            const el = document.getElementById('pref_' + key);
+            if (!el) return;
+            const fsel = document.getElementById(el.dataset.fontId);
+            refreshConfigWeightSelect(el, fsel ? fsel.value : '');
+            const set = !(prefs[key] === undefined || prefs[key] === null || prefs[key] === '');
+            if (set) {
+                const w = Number(prefs[key]);
+                if (!isNaN(w)) { el.value = String(w); el.dataset.cur = String(w); }
+                delete el.dataset.unset;
+            } else {
+                el.dataset.unset = '1';
+            }
+        });
     } catch (error) {
         console.error('加载阅读偏好失败:', error);
     }
@@ -988,6 +1053,16 @@ function collectMyPreferences() {
         }
     });
 
+    PREF_FIELDS.weight.forEach(key => {
+        const el = document.getElementById('pref_' + key);
+        if (!el) return;
+        const raw = el.value;
+        // 空 = 跟随默认，下发空串让后端删掉个人覆盖
+        if (raw === '' || el.dataset.unset) { payload[key] = ''; return; }
+        const w = Number(raw);
+        if (!isNaN(w)) payload[key] = w;
+    });
+
     return payload;
 }
 
@@ -1023,6 +1098,7 @@ async function resetMyPreferences() {
     const payload = {};
     PREF_FIELDS.number.forEach(k => { payload[k] = ''; });
     PREF_FIELDS.text.forEach(k => { payload[k] = ''; });
+    PREF_FIELDS.weight.forEach(k => { payload[k] = ''; });
 
     safeLoading(true);
     try {
@@ -1047,6 +1123,10 @@ async function resetMyPreferences() {
                             el.checked = false;
                         }
                         el.dataset.unset = '1';
+                    }
+                    else if (type === 'weight') {
+                        // 字重下拉无空值选项：回到常规 400 并标记「跟随默认」
+                        el.value = '400'; el.dataset.cur = '400'; el.dataset.unset = '1';
                     }
                     else { el.value = ''; if (el.type === 'color') el.dataset.dirty = ''; }
                 });
@@ -1091,10 +1171,17 @@ function safeFloat(id, defaultValue, minVal, maxVal) {
     return val;
 }
 
-// 读取管理员「阅读默认值」里字体加粗/斜体按钮的状态（按钮 id 不带 pref_ 前缀）
+// 读取管理员「阅读默认值」里斜体按钮状态（按钮 id 不带 pref_ 前缀）
 function adminBiState(id) {
     const el = document.getElementById(id);
     return el ? el.getAttribute('aria-pressed') === 'true' : false;
+}
+// 读取管理员「阅读默认值」里字重下拉的数值
+function adminWeightState(id) {
+    const el = document.getElementById(id);
+    if (!el) return 400;
+    const w = Number(el.value);
+    return isNaN(w) ? 400 : w;
 }
 
 // 书名高亮词：换行 / 逗号 / 顿号 / 分号 都能分隔
@@ -1254,15 +1341,15 @@ async function saveAllConfig() {
         hollow_bracket_font_family: document.getElementById('hollow_bracket_font_family')?.value ?? '',
         book_font_family: document.getElementById('book_font_family')?.value ?? '',
         // 字体加粗/斜体默认值（按钮 aria-pressed = 开启）
-        body_bold: adminBiState('body_bold'), body_italic: adminBiState('body_italic'),
-        title_bold: adminBiState('title_bold'), title_italic: adminBiState('title_italic'),
-        double_quote_bold: adminBiState('double_quote_bold'), double_quote_italic: adminBiState('double_quote_italic'),
-        single_quote_bold: adminBiState('single_quote_bold'), single_quote_italic: adminBiState('single_quote_italic'),
-        bracket_bold: adminBiState('bracket_bold'), bracket_italic: adminBiState('bracket_italic'),
-        square_bracket_bold: adminBiState('square_bracket_bold'), square_bracket_italic: adminBiState('square_bracket_italic'),
-        square_bracket_1_bold: adminBiState('square_bracket_1_bold'), square_bracket_1_italic: adminBiState('square_bracket_1_italic'),
-        hollow_bracket_bold: adminBiState('hollow_bracket_bold'), hollow_bracket_italic: adminBiState('hollow_bracket_italic'),
-        book_bold: adminBiState('book_bold'), book_italic: adminBiState('book_italic'),
+        body_weight: adminWeightState('body_weight'), body_italic: adminBiState('body_italic'),
+        title_weight: adminWeightState('title_weight'), title_italic: adminBiState('title_italic'),
+        double_quote_weight: adminWeightState('double_quote_weight'), double_quote_italic: adminBiState('double_quote_italic'),
+        single_quote_weight: adminWeightState('single_quote_weight'), single_quote_italic: adminBiState('single_quote_italic'),
+        bracket_weight: adminWeightState('bracket_weight'), bracket_italic: adminBiState('bracket_italic'),
+        square_bracket_weight: adminWeightState('square_bracket_weight'), square_bracket_italic: adminBiState('square_bracket_italic'),
+        square_bracket_1_weight: adminWeightState('square_bracket_1_weight'), square_bracket_1_italic: adminBiState('square_bracket_1_italic'),
+        hollow_bracket_weight: adminWeightState('hollow_bracket_weight'), hollow_bracket_italic: adminBiState('hollow_bracket_italic'),
+        book_weight: adminWeightState('book_weight'), book_italic: adminBiState('book_italic'),
         // 标签自动化
         auto_tag_enabled: safeBool('auto_tag_enabled', true),
         enable_derived_tags: safeBool('enable_derived_tags', true)
@@ -1354,15 +1441,15 @@ function exportConfig() {
         square_bracket_1_font_family: document.getElementById('square_bracket_1_font_family')?.value ?? '',
         hollow_bracket_font_family: document.getElementById('hollow_bracket_font_family')?.value ?? '',
         book_font_family: document.getElementById('book_font_family')?.value ?? '',
-        body_bold: adminBiState('body_bold'), body_italic: adminBiState('body_italic'),
-        title_bold: adminBiState('title_bold'), title_italic: adminBiState('title_italic'),
-        double_quote_bold: adminBiState('double_quote_bold'), double_quote_italic: adminBiState('double_quote_italic'),
-        single_quote_bold: adminBiState('single_quote_bold'), single_quote_italic: adminBiState('single_quote_italic'),
-        bracket_bold: adminBiState('bracket_bold'), bracket_italic: adminBiState('bracket_italic'),
-        square_bracket_bold: adminBiState('square_bracket_bold'), square_bracket_italic: adminBiState('square_bracket_italic'),
-        square_bracket_1_bold: adminBiState('square_bracket_1_bold'), square_bracket_1_italic: adminBiState('square_bracket_1_italic'),
-        hollow_bracket_bold: adminBiState('hollow_bracket_bold'), hollow_bracket_italic: adminBiState('hollow_bracket_italic'),
-        book_bold: adminBiState('book_bold'), book_italic: adminBiState('book_italic'),
+        body_weight: adminWeightState('body_weight'), body_italic: adminBiState('body_italic'),
+        title_weight: adminWeightState('title_weight'), title_italic: adminBiState('title_italic'),
+        double_quote_weight: adminWeightState('double_quote_weight'), double_quote_italic: adminBiState('double_quote_italic'),
+        single_quote_weight: adminWeightState('single_quote_weight'), single_quote_italic: adminBiState('single_quote_italic'),
+        bracket_weight: adminWeightState('bracket_weight'), bracket_italic: adminBiState('bracket_italic'),
+        square_bracket_weight: adminWeightState('square_bracket_weight'), square_bracket_italic: adminBiState('square_bracket_italic'),
+        square_bracket_1_weight: adminWeightState('square_bracket_1_weight'), square_bracket_1_italic: adminBiState('square_bracket_1_italic'),
+        hollow_bracket_weight: adminWeightState('hollow_bracket_weight'), hollow_bracket_italic: adminBiState('hollow_bracket_italic'),
+        book_weight: adminWeightState('book_weight'), book_italic: adminBiState('book_italic'),
         // 标签自动化
         auto_tag_enabled: document.getElementById('auto_tag_enabled')?.checked ?? true,
         enable_derived_tags: document.getElementById('enable_derived_tags')?.checked ?? true
@@ -1703,6 +1790,15 @@ function isDeepResult(data) {
     if (typeof applyTheme === 'function') {
         await applyTheme();
     }
+
+    // 字重下拉：初始化按当前字体刷新档位，并绑定字体切换联动
+    refreshAllWeightSelects();
+    document.querySelectorAll('.js-weight-select').forEach(function (wsel) {
+        const fsel = wsel.dataset.fontId ? document.getElementById(wsel.dataset.fontId) : null;
+        if (fsel) fsel.addEventListener('change', function () {
+            refreshConfigWeightSelect(wsel, fsel.value);
+        });
+    });
 
     // 延迟加载数据
     setTimeout(function () {
