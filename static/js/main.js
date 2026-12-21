@@ -800,9 +800,9 @@ const RandomNovel = (function () {
 
     // 与服务端 templates/_random_card.html 保持一致
     // 占位封面正文：规则与 templates/_cover_excerpt.html 等价——先按主副标题分隔符截断
-    // （分隔符落在第 4 字之后才用），再取开头最多 9 字；书名以数字开头时保留那段数字。
+    // （分隔符落在第 4 字之后才用），再取开头最多 16 字；书名以数字开头时保留那段数字。
     // 卡片封面约 108×144，字多了靠 CSS 的 data-chars 档位缩字号 + 折行放下。
-    function coverExcerpt(title, limit = 9) {
+    function coverExcerpt(title, limit = 16) {
         const text = (title || '').trim();
         if (!text) return '书';
         const head = text.replace(/^[《〈<「『(（\[【\s]+/, '');
@@ -875,9 +875,9 @@ const RandomNovel = (function () {
                <div class="random-intro">${escapeHtml(n.intro)}</div>`
             : `<div class="random-intro random-intro-empty">这本书没有可显示的简介，点开看看正文吧。</div>`;
 
-        // 封面：有图显示图，没有则用书名开头 4~9 字占位。元素必须始终存在，
+        // 封面：有图显示图，没有则用书名开头 4~16 字占位。元素必须始终存在，
         // 否则 grid 会把右栏内容挤进 108px 的封面列。
-        // 2026-12-19 正文由「首字」改成开头最多 9 字，data-chars 驱动 CSS 字号档位。
+        // 2026-12-19 正文由「首字」改成开头最多 16 字，data-chars 驱动 CSS 字号档位。
         const initialText = coverExcerpt(n.title);
         const initial = escapeHtml(initialText);
         const initialChars = [...initialText].length;
