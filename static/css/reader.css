@@ -1392,16 +1392,14 @@ body.dark-mode .separator[data-type="ellipsis"] {
   min-width: 100px;
   min-height: 50px;
   /* 2026-12-08 加载占位改用居中加载动图（替换滚动渐变） */
-  background: url('/static/images/cover-loading.gif?v=20261221') center / 48px no-repeat,
+  background: url('/static/images/cover-loading.webp?v=20261221') center / 48px no-repeat,
       var(--color-bg-secondary);
-  background-image: image-set(url('/static/images/cover-loading.webp?v=20261221') type('image/webp'), url('/static/images/cover-loading.gif?v=20261221') type('image/gif'));  /* 平滑矢量版优先，GIF 兜底 */
 }
 
 body.dark-mode .inline-image:not(.loaded),
 body.dark-mode .local-image:not(.loaded) {
-  background: url('/static/images/cover-loading-dark.gif?v=20261221') center / 48px no-repeat,
+  background: url('/static/images/cover-loading-dark.webp?v=20261221') center / 48px no-repeat,
       var(--color-bg-tertiary);
-  background-image: image-set(url('/static/images/cover-loading-dark.webp?v=20261221') type('image/webp'), url('/static/images/cover-loading-dark.gif?v=20261221') type('image/gif'));  /* 平滑矢量版优先，GIF 兜底 */
 }
 
 .image-wrapper {
