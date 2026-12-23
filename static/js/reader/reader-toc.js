@@ -14,7 +14,6 @@
 
     // ===== 打开 =====
     function openTocDrawer() {
-        if (typeof vibrate === 'function') vibrate('light');
         if (!drawerEl) return;
         isOpen = true;
         drawerEl.classList.add('active');
@@ -28,7 +27,6 @@
 
     // ===== 关闭 =====
     function closeTocDrawer() {
-        if (typeof vibrate === 'function') vibrate('light');
         if (!drawerEl) return;
         isOpen = false;
         drawerEl.classList.remove('active');
