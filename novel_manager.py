@@ -24,11 +24,21 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify, s
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
-# 两版共享的纯逻辑（作品指纹算法等）。改这里等于两版同时改。
+# 两版共享的纯逻辑（作品指纹 / 章节识别 / 行分类 / 简介预览）。
+# 改 novel_core.py 等于两版同时改。
 from novel_core import (
-    WORK_ID_MATCH_THRESHOLD,
-    extract_work_id_set,
-    work_id_from_set,
+    # 章节标题与文本行判定
+    LEVEL1_PATTERN, LEVEL2_PATTERN, LEVEL3_PATTERN, BARE_LEVEL3_PATTERN,
+    _BARE_CHAPTER_ALT, _BARE_CHAPTER_WORDS, _clean_line, _META_PREFIXES,
+    _IMG_MARK_RE, _SEPARATOR_RE, _PURE_DATE_RE, _ANY_DATE_RE, _PUBLISH_WORDS,
+    is_level3, is_chapter_line, is_chapter_line_strict, is_meta_line,
+    is_separator_line, is_image_line,
+    # 简介与预览
+    _INTRO_MARKERS, _INTRO_MAX_CHARS, _INTRO_IMAGE_LINE_RE,
+    _match_intro_marker, extract_intro_clean, extract_preview_clean,
+    intro_text_part, is_valid_intro, _intro_section_start,
+    # 作品指纹
+    WORK_ID_MATCH_THRESHOLD, extract_work_id_set, work_id_from_set,
     read_text_for_fingerprint,
 )
 
@@ -2239,17 +2249,6 @@ def normalize_tag_keywords(keywords):
 
 TAG_KEYWORDS = normalize_tag_keywords(TAG_RULES.get('keywords', []))
 
-# ==================== 预编译正则表达式 ====================
-LEVEL1_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[册集卷部]|[上下前后中终序][册集卷部])\s*[：:\s·]?\s*.*$')
-LEVEL2_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[篇章]|[上下前后中终序][篇章]|楔子|引子|引言|前言|前传|外传|序言|正文|番外|间幕|后记|尾声)\s*[：:\s·]?\s*.*$')
-LEVEL3_PATTERN = re.compile(r'^\s*(?:第(?:\d+|[〇零一二三四五六七八九十百千万]+)[节回目幕])\s*[：:\s·]?\s*.{1,30}$')
-# 裸节标题：整行恰好「第X节/回/目/幕」，无后续文字。
-# LEVEL3_PATTERN 末尾要求 .{1,30}，漏掉了这类裸标题（很多小说的「第一节」独立成行）；
-# 但不能把 {1,30} 改成 {0,30}——那会把正文里「第三节，主角登场…」这类整句误判成标题。
-# 用这条严格正则单独兜底：要求整行结束，绝不吃到句子（2026-12-16）。
-BARE_LEVEL3_PATTERN = re.compile(r'^\s*第(?:\d+|[〇零一二三四五六七八九十百千万]+)[节回目幕]\s*[：:]?\s*$')
-def is_level3(line_clean):
-    return bool(LEVEL3_PATTERN.match(line_clean) or BARE_LEVEL3_PATTERN.match(line_clean))
 
 # ===== 排序规则 =====
 if sys.platform != 'win32':
@@ -3907,135 +3906,6 @@ def parse_file_content_fast(file_path):
     tag_parse_cache[file_path] = (current_hash, result)
     return result
 
-# ==================== 预览提取函数 ====================
-def extract_preview_clean(lines, max_lines=6, max_chars=300):
-    def _clean(s):
-        return s.strip(' \t\r\n\u3000\u200b\ufeff')
-
-    def is_meta_line(t):
-        t = _clean(t)
-        if not t:
-            return False
-        meta_prefixes = [
-            '书名：', '书名:', '作者：', '作者:', '链接：', '链接:',
-            '标签：', '标签:', '内容简介：', '内容简介:', '简介：', '简介:',
-            '说明：', '说明:', '首发于', '发布于', '发表于',
-            '发布：', '发布:', '首发：', '首发:', '发表：', '发表:',
-            '转发：', '转发:', '独发于', '转发于',
-            '分类：', '分类:', '状态：', '状态:', '字数：', '字数:',
-            '更新时间', '更新：', '更新:',
-            # 「简介：正文…」这种带内容的标记行也不能当正文预览的开头，
-            # 否则预览会从"向往美满，却又期待背叛……"这种简介正文开始。
-            '简介：', '简介:', '内容简介：', '内容简介:',
-            # 封面/配图标签行：内容是图片地址，不能当成正文预览
-            '封面图：', '封面图:', '封面：', '封面:', '配图：', '配图:', '插图：', '插图:',
-        ]
-        for p in meta_prefixes:
-            if t.startswith(p):
-                return True
-        # 纯日期行
-        if re.match(r'^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?$', t):
-            return True
-        # 🔥 日期 + 发表/发布/首发/转发 的复合行
-        if re.search(r'\d{4}[-/年]\d{1,2}[-/月]\d{1,2}', t) and \
-           any(k in t for k in ['首发', '发布', '发表', '转发', '独发',
-                                 '发表于', '首发于', '发布于']):
-            return True
-        # 纯 URL
-        if t.startswith('http://') or t.startswith('https://'):
-            return True
-        return False
-
-    def is_chapter_line(t):
-        t = _clean(t)
-        if not t:
-            return False
-        return bool(LEVEL1_PATTERN.match(t) or
-                    LEVEL2_PATTERN.match(t) or
-                    is_level3(t))
-
-    def is_separator(t):
-        return bool(re.match(r'^[\d\s\-/\\\.=_*#~·•。・．—–─━▬■□≡█○●◎＊※◇♦♢★☆❖✧⋆✽❋⁂﹡◆♡♥✿❀🌸🌺🌻💐☀☁☂☃♪♫♩♬→←↑↓↔⇒+＋＝－＿＃｜／＼|]{2,}$', t))
-
-    # 封面/配图行：裸 URL、[img:…] 标记，或「封面：url」这类带标签的行。
-    # 这些行会被 is_meta_line 跳过（不当作正文），但要单独收集起来，
-    # 以便在没有正文可预览时把封面图还给用户（前端会渲染成 <img>）。
-    _COVER_LABELS = ('封面图', '封面', '配图', '插图', '图片')
-    _IMG_MARK_RE = re.compile(r'\[\s*img\s*[:：]?[^\]]*\]', re.IGNORECASE)
-    _URL_RE = re.compile(r'https?://\S+')
-
-    def is_cover_line(t):
-        t = _clean(t)
-        if not t:
-            return False
-        if _IMG_MARK_RE.fullmatch(t):
-            return True
-        if t.startswith('http://') or t.startswith('https://'):
-            return True
-        for lbl in _COVER_LABELS:
-            if t.startswith(lbl):
-                rest = t[len(lbl):].lstrip(' \t：:；;，,-—')
-                if rest.startswith(('http://', 'https://')):
-                    return True
-        return False
-
-    # 1. 跳过开头的元数据行
-    start = 0
-    cover_lines = []
-    for i in range(min(len(lines), 80)):
-        t = _clean(lines[i])
-        if not t:
-            continue
-        if is_cover_line(t):
-            cover_lines.append(t)
-            start = i + 1
-            continue
-        if is_meta_line(t):
-            start = i + 1
-            continue
-        if is_chapter_line(t):
-            start = i + 1  # 跳过章节标题本身
-            break
-        if len(t) > 3:
-            start = i
-            break
-
-    # 2. 从 start 开始收集正文
-    collected = []
-    total_chars = 0
-
-    for i in range(start, len(lines)):
-        t = _clean(lines[i])
-
-        if not t:
-            if collected:
-                break
-            continue
-
-        if is_meta_line(t):
-            continue
-        if is_separator(t):
-            continue
-        if len(t) <= 1:
-            continue
-
-        collected.append(t)
-        total_chars += len(t)
-
-        if len(collected) >= max_lines or total_chars >= max_chars:
-            break
-
-    if not collected:
-        # 没有正文可预览，但有封面/配图 → 返回封面块
-        if cover_lines:
-            return '\n'.join(cover_lines)
-        return None
-
-    preview = '\n'.join(collected)
-    if len(preview) > max_chars:
-        preview = preview[:max_chars].rstrip() + '……'
-
-    return preview
 
 # ==================== 空章节判定 =====================
 # 有些小说文件为了排版会插入「只有标题、没有正文」的章节。
@@ -4289,14 +4159,6 @@ def parse_novel_details_from_content(content, lines):
         'file_hash': ''
     }
 
-#==================== 解析小说详情（带缓存） =====================
-def is_valid_intro(intro):
-    """简介有效性校验：排除元数据误截、过短、无标点的内容"""
-    if not intro or intro == '无简介':
-        return False
-    if any(kw in intro for kw in ['书名：', '作者：', '标签：', '链接：']):
-        return False
-    return len(intro) > 10 and bool(re.search(r'[，。！？；：、]', intro))
 
 def load_details_from_index(file_path):
     """用 SQLite 里的章节索引拼出 detail_info，不必读全文。
@@ -4526,177 +4388,6 @@ def parse_novel_details(file_path, prefetched=None):
 
     return result
 
-#==================== 简介提取函数 =====================
-# 这些 txt 的结构很简单，简介就是「元数据结束 → 第一个章节标题」之间那一段。
-# 所以这里不做任何"这是不是配图小标题"的猜测，只做三件事：
-#   1. 定位简介段的起止
-#   2. 认出其中的图片行（外链图片 / 本地图片 / [img:…] 表情），原样保留，
-#      由前端 convertImageLinks() 渲染成 <img>
-#   3. 其余行原样当文字保留
-# 这样「作者配图」「摄影师配图」或任何别的写法，都只是简介里的一行普通文字，
-# 不需要维护任何关键字表。
-def extract_intro_clean(lines):
-    def _clean(s):
-        return s.strip(' \t\r\n\u3000\u200b\ufeff')
-
-    intro_markers = [
-        '简介', '内容简介', '作品简介', '故事简介', '小说简介',
-        '写在前面', '文案', '介绍', '故事介绍', '题记',
-        '作者言', '作者语', '作者的话', '自序', '作者注', '作者按', '说明',
-        '书籍简介', '本书简介', '文章简介',
-    ]
-
-    meta_prefixes = [
-        '书名：', '书名:', '作者：', '作者:', '链接：', '链接:',
-        '标签：', '标签:', '内容简介：', '内容简介:', '简介：', '简介:',
-        '说明：', '说明:', '首发于', '发布于', '发表于',
-        '发布：', '发布:', '首发：', '首发:', '发表：', '发表:',
-        '转发：', '转发:', '独发于', '转发于',
-        '分类：', '分类:', '状态：', '状态:', '字数：', '字数:',
-        '更新时间', '更新：', '更新:',
-        # 封面/配图行必须算元数据：它们是「文件头信息」而不是简介内容。
-        # 漏了它，封面行会在起点定位里被当成第一条普通行 → start 落在这行，
-        # 简介段从它开始，随后 「2019-02-21首发于：…」「简介：…」都被当元数据
-        # 丢掉，页面上就只剩一张封面图、简介全没了（2026-11-21 修）。
-        '封面：', '封面:', '封面图：', '封面图:', '配图：', '配图:',
-        '插图：', '插图:', '图片：', '图片:',
-    ]
-
-    _IMG_MARK_RE = re.compile(r'\[\s*img\s*[:：]?[^\]]*\]', re.IGNORECASE)
-
-    def is_image_line(t):
-        """整行是否只是一张图片：外链图片 / 本地图片路径 / [img:…] 表情标记"""
-        t = _clean(t)
-        if not t:
-            return False
-        # [img:…] 表情 / 图片标记
-        if _IMG_MARK_RE.search(t):
-            return True
-        # 外链图片：「封面：https://…」「封面https://…」等带标签写法。
-        # 注意只允许「封面/配图/插图/图片/封面图」这类图片标签做前缀——
-        # 否则「链接：https://…」「作者博客：https://…」也会被当成图片行。
-        m = re.match(r'^(?:封面图|封面|配图|插图|图片)?\s*[：:]?\s*(https?://\S+)$', t)
-        if m:
-            return True
-        # 本地图片路径：images/a.jpg、./图/01.png、D:\pics\a.jpg
-        if re.match(r'^(?:[A-Za-z]:[\\/]|[./\\])?[^\s:*?"<>|]+\.'
-                    r'(?:jpe?g|png|gif|webp|bmp|svg)$', t, re.IGNORECASE):
-            return True
-        return False
-
-    def is_meta_line(t):
-        """元数据行：书名/作者/链接等前缀、纯日期、日期+发表动词
-
-        注意**不包含图片行**——在这个文件结构里，图片属于简介内容，
-        要原样保留给前端渲染，不能当元数据丢掉。
-        """
-        t = _clean(t)
-        if not t:
-            return False
-        for p in meta_prefixes:
-            if t.startswith(p):
-                return True
-        if re.match(r'^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?$', t):
-            return True
-        if re.search(r'\d{4}[-/年]\d{1,2}[-/月]\d{1,2}', t) and \
-           any(k in t for k in ['首发', '发布', '发表', '转发', '独发',
-                                '发表于', '首发于', '发布于']):
-            return True
-        return False
-
-    def is_intro_marker(t):
-        """返回 (是否是简介标记, 冒号后的内容)"""
-        t = _clean(t)
-        for m in intro_markers:
-            mt = re.match(rf'^{re.escape(m)}[：:]\s*(.*)$', t)
-            if mt:
-                return True, mt.group(1).strip()
-        return False, ''
-
-    def is_chapter_line(t):
-        t = _clean(t)
-        if not t:
-            return False
-        return bool(LEVEL1_PATTERN.match(t) or
-                    LEVEL2_PATTERN.match(t) or
-                    is_level3(t))
-
-    # ========== 1. 定位简介段 ==========
-    # 起点：*先*判「简介：」标记，再跳过普通元数据行。
-    # 顺序不能反：is_meta_line 是**前缀**判定，会连「简介：正文…」一起吃掉，
-    # 于是标记行被当作元数据跳过 → 简介正文反而成了起点、又被收集阶段
-    # 当元数据逐行丢掉，整段简介消失。
-    start = 0
-    intro_marker_content = ''
-    for i in range(min(len(lines), 50)):
-        t = _clean(lines[i])
-        if not t:
-            continue
-        is_marker, content = is_intro_marker(t)
-        if is_marker:
-            intro_marker_content = content
-            start = i + 1
-            break
-        if is_meta_line(t):
-            start = i + 1
-            continue
-        # 章节标题或第一条普通正文 → 简介段从这里开始
-        start = i
-        break
-
-    # 终点：第一个章节标题行（找不到就到文件末尾）
-    end = len(lines)
-    for i in range(start, len(lines)):
-        if is_chapter_line(_clean(lines[i])):
-            end = i
-            break
-
-    # ========== 2. 逐行收集 ==========
-    # 空行保留（用于分段），图片行保留（前端渲染成图片），其余文字原样保留。
-    collected = []
-    total_chars = 0
-
-    for line in lines[start:end]:
-        t = _clean(line)
-
-        if not t:
-            if collected:
-                collected.append('')
-            continue
-
-        # 图片行：原样保留，交给前端渲染
-        if is_image_line(t):
-            collected.append(t)
-            continue
-
-        # 纯符号分隔行
-        if re.match(r'^[\d\s\-/\.=_*#~·—○●◎＊※◇♦♢★☆♡♥✿❀]{3,}$', t):
-            continue
-
-        # 其他元数据行（书名/作者/链接等）不属于简介
-        if is_meta_line(t):
-            continue
-
-        total_chars += len(t)
-        if total_chars > 3000:
-            # 这一段太长，说明其实是正文而非简介
-            return '无简介'
-
-        collected.append(t)
-
-    # 去掉首尾空行
-    while collected and not collected[0]:
-        collected.pop(0)
-    while collected and not collected[-1]:
-        collected.pop()
-
-    intro = '\n'.join(collected).strip()
-
-    # 「简介：内容」写在冒号后面的写法
-    if intro_marker_content:
-        intro = f"{intro_marker_content}\n{intro}".strip() if intro else intro_marker_content
-
-    return intro if intro else '无简介'
 
 # ==================== 缓存加载和保存 ====================
 def load_cache():
