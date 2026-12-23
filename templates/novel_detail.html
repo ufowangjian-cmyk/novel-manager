@@ -206,7 +206,7 @@
                 <span>{{ icon('file-text', 'sm') }} 三级: {{ chapters_level3|length }}</span>
                 {% set empty_total = all_chapters | selectattr('is_empty') | list | length %}
                 {% if empty_total %}
-                <span title="仅章节标题、没有正文的章节，已置为不可点击">{{ icon('square-dashed', 'sm') }} 空章节: {{ empty_total }}</span>
+                <span title="仅章节标题、没有正文的章节">{{ icon('square-dashed', 'sm') }} 无正文: {{ empty_total }}</span>
                 {% endif %}
             </div>
 

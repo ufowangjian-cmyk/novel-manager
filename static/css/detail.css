@@ -283,18 +283,12 @@
 .chapter-media--audio .ic {
     color: #1D4ED8;
 }/* ===== 空章节（只有标题没有正文）=====
-   渲染为 <span> 而非 <a>：不可点击。
-   视觉上保持和普通章节完全一致，只在右侧加一个小标记，
-   避免虚线与划线破坏目录的整体统一感。 */.chapter-item.is-empty {
-    cursor: default;
-    /* 整体半透明提示不可点击（与本机版一致，2026-12-16）；
+   仍渲染成 <a> 可点击：点进去能看到卷名，翻页时才知道走到哪一卷。
+   只做视觉弱化（半透明），不再禁止点击。 */.chapter-item.is-empty {
+    /* 整体半透明提示「这章没正文」（与本机版一致，2026-12-16）；
        opacity 对深浅主题通用，无需分别适配 */
-    opacity: 0.5;
-}.chapter-item.is-empty:hover {
-    /* 覆盖 .chapter-item:hover 的背景与位移动画，保持静止 */
-    background: var(--color-green-lighter);
-    transform: none;
-}/* 空章节的小标记（复用 .chapter-line 的胶囊样式，换成中性色） */.chapter-item.is-empty .chapter-line {
+    opacity: 0.55;
+}/* 空章节的右侧标记（复用 .chapter-line 的胶囊样式，换成中性色） */.chapter-item.is-empty .chapter-line {
     color: var(--color-text-placeholder);
     background: var(--color-green-lighter);
     border: 1px solid var(--color-green-border);
@@ -566,9 +560,7 @@ body.dark-mode .chapter-level3 .chapter-lv-icon {
 }body.dark-mode .chapter-line {
     background: var(--color-green-dark-bg);
     color: var(--color-text-light);
-}/* 空章节在深色模式下的小标记 */body.dark-mode .chapter-item.is-empty:hover {
-    background: var(--color-green-darkest-bg);
-}body.dark-mode .chapter-item.is-empty .chapter-line {
+}/* 空章节在深色模式下的小标记 */body.dark-mode .chapter-item.is-empty .chapter-line {
     background: var(--color-green-darkest-bg);
     color: var(--color-text-light);
     border: 1px solid var(--color-green-dark-bg);

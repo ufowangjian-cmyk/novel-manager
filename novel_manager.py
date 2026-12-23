@@ -6934,25 +6934,17 @@ def read_chapter(file_path, line_number):
                 print("⚠️ 未找到匹配章节，使用第一个章节")
 
             if current_chapter:
-                # 上一章/下一章跳过空章节（只有标题没有正文），
-                # 避免阅读页的 ◀ ▶ 按钮把用户带到空白页。
-                # 找不到非空章节时退回相邻章节，保证按钮不会凭空消失。
+                # 上一章/下一章就是相邻章节，空章节（纯卷名/分隔标题）也照常经过：
+                # 翻到卷标题页时能看到卷名，读者才知道自己读到哪一卷，
+                # 不再跳过（跳过会让人以为「上一卷结束后又回到第一章」）。
                 #
                 # 这段必须在「兜底回退」之后统一执行：之前兜底分支只设了
                 # chapter_index=0 却没算 next_chapter，导致单页短首章
                 # （next_page 也为 None）被误判成全书读完，▶ 变灰且显示「返回列表」。
                 if chapter_index > 0:
-                    prev_chapter = next(
-                        (c for c in reversed(all_chapters[:chapter_index])
-                         if not c.get('is_empty')),
-                        all_chapters[chapter_index - 1]
-                    )
+                    prev_chapter = all_chapters[chapter_index - 1]
                 if chapter_index < len(all_chapters) - 1:
-                    next_chapter = next(
-                        (c for c in all_chapters[chapter_index + 1:]
-                         if not c.get('is_empty')),
-                        all_chapters[chapter_index + 1]
-                    )
+                    next_chapter = all_chapters[chapter_index + 1]
                 line_number = current_chapter['line_number']
 
         # 是否已经在「整章」维度做过跨行高亮（分页前）。
@@ -7158,18 +7150,6 @@ def read_chapter(file_path, line_number):
             tag=search_tag, site=search_site, sort=sort_by, order=sort_order
         )
 
-    # 翻页会跳过 is_empty 章节（"第二部"这类纯分隔标题）。
-    # 把被跳过的标题传给前端，自动续读跨章时插一行提示，避免悄无声息跳过。
-    skipped_empty_titles = []
-    if next_chapter is not None and all_chapters:
-        try:
-            n_idx = next(i for i, c in enumerate(all_chapters) if c is next_chapter)
-            start = max(0, chapter_index + 1)
-            skipped_empty_titles = [c.get('text', '') for c in all_chapters[start:n_idx]
-                                    if c.get('is_empty')]
-        except StopIteration:
-            pass
-
     return render_template('read_chapter.html',
         title=base_info['title'],
         author=base_info['author'],
@@ -7193,8 +7173,6 @@ def read_chapter(file_path, line_number):
         # 无缝续读跨章时的进度上报用（让后端按新章算进度，不是旧章）
         chapter_index=chapter_index,
         total_chapters=total_chapters,
-        # 跨章时被跳过的空章节标题（"第二部"等），供自动续读插提示
-        skipped_empty=skipped_empty_titles,
         file_size=file_size,
         save_success=save_success,
         user_prefs=user_prefs,

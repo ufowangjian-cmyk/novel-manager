@@ -42,7 +42,7 @@
     }
 
     // 从底栏 DOM 读出初始的"下一个目标"（只在 init 时用一次）
-    function readInitialTarget(initialSkipped) {
+    function readInitialTarget() {
         var page = null, chapter = null;
         var pageLinks = document.querySelectorAll('.bottom-bar a.chapter-switch-btn.page-nav');
         for (var i = 0; i < pageLinks.length; i++) {
@@ -52,8 +52,8 @@
         for (var j = 0; j < chLinks.length; j++) {
             if (isNext('下一章', chLinks[j])) { chapter = chLinks[j]; break; }
         }
-        if (page) return { url: page.getAttribute('href'), type: 'page', skipped: [] };
-        if (chapter) return { url: chapter.getAttribute('href'), type: 'chapter', skipped: initialSkipped || [] };
+        if (page) return { url: page.getAttribute('href'), type: 'page' };
+        if (chapter) return { url: chapter.getAttribute('href'), type: 'chapter' };
         return null;
     }
 
@@ -145,8 +145,6 @@
             chapterIndex: app.chapterIndex === '' ? null : parseInt(app.chapterIndex, 10),
             totalChapters: parseInt(app.totalChapters, 10) || 0,
             hasContent: app.hasContent !== 'false',   // 空白章节（如"第二部"分隔标题）标记
-            // 翻页链路会跳过 is_empty 章节，这里是当前页→下一章之间被跳过的标题
-            skippedEmpty: (app.skippedEmpty || '').split('|').filter(Boolean),
             nextHref: nextHref,
             nextChapterHref: nextChapterHref,
             indicator: indicator ? indicator.textContent : '',
@@ -158,10 +156,9 @@
     // 用新页解析出的链接推进 nextTarget（纯状态，不碰底栏 DOM）
     function advanceTarget(result) {
         if (result.nextHref && result.nextHref !== '#') {
-            nextTarget = { url: result.nextHref, type: 'page', skipped: [] };
+            nextTarget = { url: result.nextHref, type: 'page' };
         } else if (result.nextChapterHref && result.nextChapterHref !== '#') {
-            // 跨章目标带上被跳过的空章节标题，加载时插提示
-            nextTarget = { url: result.nextChapterHref, type: 'chapter', skipped: result.skippedEmpty };
+            nextTarget = { url: result.nextChapterHref, type: 'chapter' };
         } else {
             nextTarget = null;
             exhausted = true;   // 真到全书末尾，锁死不再加载
@@ -248,13 +245,6 @@
 
                 var content = document.getElementById('readingContent');
                 var addedLines = 0;
-                // 跨章提示信息先记下，postProcess 之后再插——
-                // convertAllTextEmoji 会用 innerHTML 重建正文容器（只保留 .content-line），
-                // 提示行若在重建前插入会被抹掉（实测踩坑 2026-12-10）。
-                var skipTipText = (nextTarget && nextTarget.type === 'chapter' &&
-                                   nextTarget.skipped && nextTarget.skipped.length)
-                    ? '── 跳过空章节 ' + nextTarget.skipped.map(function (s) { return '「' + s + '」'; }).join('') + ' ──'
-                    : null;
                 // 本次加载是否跨章（advanceTarget 会更新 nextTarget，故先记下）
                 var isChapterJump = !!(nextTarget && nextTarget.type === 'chapter');
 
@@ -304,12 +294,6 @@
                         '<span class="acd-mark" aria-hidden="true">❖</span>' +
                         '<span class="acd-line"></span>';
                     insertBeforeAnchor(divider);
-                }
-                if (skipTipText) {
-                    var tip = document.createElement('div');
-                    tip.className = 'autoload-chapter-blank';
-                    tip.textContent = skipTipText;
-                    insertBeforeAnchor(tip);
                 }
                 hideStatus();
             })
@@ -383,8 +367,7 @@
         });
         rebuildLineRefs();
         reportCurrentPage.lastSig = null;
-        var initialApp = getAppData();
-        nextTarget = readInitialTarget((initialApp.skippedEmpty || '').split('|').filter(Boolean));
+        nextTarget = readInitialTarget();
         exhausted = !nextTarget;
         window.addEventListener('scroll', onScroll, { passive: true });
     }

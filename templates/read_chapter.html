@@ -17,7 +17,6 @@
         data-auto-next-page="{{ 'true' if (user_prefs.auto_next_page is not defined or user_prefs.auto_next_page) else 'false' }}"
         data-auto-next-chapter="{{ 'true' if user_prefs.auto_next_chapter else 'false' }}"
         data-has-content="{{ 'true' if has_content else 'false' }}"
-        data-skipped-empty="{{ skipped_empty | join('|') }}"
         data-chapter-index="{{ chapter_index if chapter_index is not none else '' }}"
         data-total-chapters="{{ total_chapters or 0 }}"
         data-total-lines="{{ total_lines }}"
