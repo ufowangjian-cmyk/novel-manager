@@ -1819,11 +1819,6 @@
   "books": 49,
   "p75": 0.667
  },
- "Office Lady": {
-  "base_density": 0.333,
-  "books": 7,
-  "p75": 0.397
- },
  "office lady": {
   "base_density": 0.333,
   "books": 7,
@@ -2753,11 +2748,6 @@
   "base_density": 0.449,
   "books": 4,
   "p75": 2.941
- },
- "R-18": {
-  "base_density": 0.333,
-  "books": 3,
-  "p75": 0.333
  },
  "r-18": {
   "base_density": 0.333,
