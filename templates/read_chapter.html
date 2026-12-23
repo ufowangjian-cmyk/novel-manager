@@ -208,7 +208,6 @@
                     {{ chapter.text }}{% if chapter.is_empty %}<span class="toc-empty-badge">空</span>{% endif %}
                 </a>
                 {% endfor %}
-                {% endfor %}
             </div>
             <div class="toc-drawer-footer">
                 <a href="{{ url_for('novel_detail', file_path=url_token, page=back_page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}"
