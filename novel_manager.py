@@ -24,6 +24,14 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify, s
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
+# 两版共享的纯逻辑（作品指纹算法等）。改这里等于两版同时改。
+from novel_core import (
+    WORK_ID_MATCH_THRESHOLD,
+    extract_work_id_set,
+    work_id_from_set,
+    read_text_for_fingerprint,
+)
+
 # WebP MIME 注册：slim 基础镜像的 mimetypes 不认识 .webp，Flask 会把静态
 # webp 下发成 application/octet-stream（浏览器靠嗅猜能显示，但严格代理/
 # CDN/部分下载场景会出问题）。启动时补注册，一次生效。
@@ -3152,32 +3160,10 @@ def read_file_header(file_path, max_size=16384):
         return None
 
 # ==================== 作品指纹（work_id）====================
-# work_id 是「这本书」的稳定标识，与文件名无关，因此改文件名不会丢阅读记录。
-#
-# 算法：MinHash 风格的「最小行哈希集合」
-#   1. 把正文按行归一化（去掉所有空白符），过滤掉过短的行（空行/纯序号）
-#   2. 给每一行算一个固定的随机优先级（种子固定 → 跨进程/重启稳定）
-#   3. 取优先级最小的 K 行，作为这本书的「指纹集合」
-#   4. work_id = 指纹集合排序后整体哈希
-#
-# 为什么不用「全文 sha256」或「均匀抽样」：
-#   * 全文哈希：改一个字就全变，记录会断
-#   * 均匀抽样：按位置抽样，只要「追加/插入」都会整体错位，记录也会断
-#   * 最小行哈希集合：对追加、插入、删除、局部修改都稳定，
-#     只有大面积替换正文才会明显下降，这时用相似度兜底
-#
-# 匹配策略：
-#   1. work_id 完全相等          → 同一本书（改名/改少量内容）
-#   2. 指纹集合相似度 >= 阈值     → 同一本书（内容被大改）
-#   3. 扫描缓存里的 work_id       → 兜底
-
-WORK_ID_VERSION = 2
-WORK_ID_BYTES = 16              # 16 字节 = 32 位十六进制
-WORK_ID_FINGERPRINT_LINES = 32  # 指纹集合大小（行数）
-WORK_ID_SEED = 20240512         # 固定种子，保证跨进程稳定
-WORK_ID_MIN_LINE_LEN = 6        # 太短的行（空行/序号）不参与计算
-WORK_ID_MATCH_THRESHOLD = 0.5   # 相似度 >= 该值视为同一本书
-WORK_ID_SALT = b'novel-work-id-v2'
+# work_id 是「这本书」的稳定标识，与文件名无关。
+# 算法说明、常量与纯函数都在 novel_core.py，两版共用同一份，文件顶部 import。
+# 要改算法请改 novel_core.py —— 改一次两版同时生效。
+# 这里只留与运行环境相关的缓存层。
 
 # work_id -> 指纹集合（进程内缓存，供相似度匹配用）
 _work_id_sets = OrderedDict()
@@ -3186,96 +3172,6 @@ MAX_WORK_ID_SET_CACHE = 800
 # (realpath, size, mtime) -> work_id（进程内缓存，避免反复读全文）
 _work_id_file_cache = OrderedDict()
 MAX_WORK_ID_FILE_CACHE = 2000
-
-
-def _normalize_fingerprint_line(line):
-    """归一化一行文本，让空格/空白符差异不影响指纹"""
-    if not line:
-        return ''
-    return re.sub(r'\s+', '', line)
-
-
-def _fingerprint_line_hash(text):
-    """单行文本 → 短哈希（指纹集合的元素）"""
-    return hashlib.blake2b(text.encode('utf-8', errors='ignore'),
-                           digest_size=8).hexdigest()
-
-
-def _line_priority(text):
-    """给一行文本算一个稳定的随机优先级（用于取「最小 K 行」）"""
-    digest = hashlib.blake2b(text.encode('utf-8', errors='ignore'),
-                             digest_size=16).digest()
-    keyed = hashlib.blake2b(digest, key=WORK_ID_SALT, digest_size=8).digest()
-    return int.from_bytes(keyed, 'big')
-
-
-def extract_work_id_set(text):
-    """从正文文本中抽取「指纹集合」（行哈希集合）；无有效行返回空集合"""
-    if not text:
-        return set()
-
-    candidates = []
-    for raw_line in text.splitlines():
-        line = _normalize_fingerprint_line(raw_line)
-        if len(line) >= WORK_ID_MIN_LINE_LEN:
-            candidates.append(line)
-
-    if not candidates:
-        # 极短文本：退化为整篇哈希，至少保证「改名不变指纹」
-        whole = _normalize_fingerprint_line(text)
-        return {_fingerprint_line_hash(whole)} if whole else set()
-
-    # 按固定优先级取最小的 K 行 —— 插入/追加不会改变已选中行的优先级
-    candidates.sort(key=_line_priority)
-    picked = candidates[:WORK_ID_FINGERPRINT_LINES]
-    return {_fingerprint_line_hash(p) for p in picked}
-
-
-def work_id_from_set(hashes):
-    """指纹集合 → work_id 字符串"""
-    if not hashes:
-        return None
-    joined = ''.join(sorted(hashes))
-    return hashlib.blake2b(joined.encode('utf-8'),
-                           key=WORK_ID_SALT,
-                           digest_size=WORK_ID_BYTES).hexdigest()
-
-
-
-def read_text_for_fingerprint(file_path, max_bytes=None):
-    """读取正文用于计算指纹。
-
-    max_bytes 为 None 时按行流式读取全文（用于扫描建库，避免整本载入内存）；
-    否则只读取指定字节数（用于阅读页的快路径）。
-    """
-    try:
-        with open(file_path, 'rb') as f:
-            head = f.read(3)
-            f.seek(0)
-            if head == b'\xef\xbb\xbf':
-                raw = f.read()
-                return raw[3:].decode('utf-8', errors='ignore')
-            if head[:2] == b'\xff\xfe':
-                raw = f.read()
-                return raw[2:].decode('utf-16-le', errors='ignore')
-            if head[:2] == b'\xfe\xff':
-                raw = f.read()
-                return raw[2:].decode('utf-16-be', errors='ignore')
-
-            if max_bytes is None:
-                raw = f.read()
-            else:
-                raw = f.read(max_bytes)
-
-        for enc in ('utf-8', 'gbk', 'gb18030', 'big5'):
-            try:
-                return raw.decode(enc)
-            except UnicodeDecodeError:
-                continue
-        return raw.decode('utf-8', errors='ignore')
-    except Exception as e:
-        logger.warning(f"读取指纹内容失败 {file_path}: {e}")
-        return ''
 
 
 def read_and_decode_novel(file_path):
