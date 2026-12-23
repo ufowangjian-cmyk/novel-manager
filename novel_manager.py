@@ -40,6 +40,8 @@ from novel_core import (
     # 作品指纹
     WORK_ID_MATCH_THRESHOLD, extract_work_id_set, work_id_from_set,
     read_text_for_fingerprint,
+    # 文本读取与命名
+    strip_txt_ext, normalize_name, read_file_header, read_and_decode_novel,
 )
 
 # WebP MIME 注册：slim 基础镜像的 mimetypes 不认识 .webp，Flask 会把静态
@@ -2409,14 +2411,6 @@ def get_data_hash(data):
         return f"{len(data)}_{time.time()}"
 
 #==================== 获取小说配图文件夹 =====================
-def strip_txt_ext(filename):
-    """去掉结尾的 .txt/.TXT（只去结尾，避免标题里的 .txt 被误伤）"""
-    if not filename:
-        return ''
-    if filename.lower().endswith('.txt'):
-        return filename[:-4]
-    return filename
-
 def title_from_filename(filename):
     """书名「兜底来源」：把文件名变成 title，规则与 parse_file_content_fast 完全一致。
 
@@ -3136,28 +3130,6 @@ def is_file_readable(file_path):
         return False
 
 #==================== 读取文件头部内容 =====================
-def read_file_header(file_path, max_size=16384):
-    try:
-        try:
-            with open(file_path, 'r', encoding='utf-8') as f:
-                content = f.read(max_size)
-                if content.startswith('\ufeff'):
-                    content = content[1:]
-                return content
-        except UnicodeDecodeError:
-            with open(file_path, 'rb') as f:
-                raw_data = f.read(max_size)
-            try:
-                content = raw_data.decode('utf-8', errors='ignore')
-            except:
-                content = raw_data.decode('gbk', errors='ignore')
-            if content.startswith('\ufeff'):
-                content = content[1:]
-            return content
-    except Exception as e:
-        logger.error(f"读取文件出错：{e}")
-        return None
-
 # ==================== 作品指纹（work_id）====================
 # work_id 是「这本书」的稳定标识，与文件名无关。
 # 算法说明、常量与纯函数都在 novel_core.py，两版共用同一份，文件顶部 import。
@@ -3171,37 +3143,6 @@ MAX_WORK_ID_SET_CACHE = 800
 # (realpath, size, mtime) -> work_id（进程内缓存，避免反复读全文）
 _work_id_file_cache = OrderedDict()
 MAX_WORK_ID_FILE_CACHE = 2000
-
-
-def read_and_decode_novel(file_path):
-    """一次性读取并解码整本小说，返回 (raw_bytes, text)。
-
-    扫描流程里 work_id 与详情解析都需要全文。过去各自读一次，
-    在 NAS 挂载路径上等于每本书多付一倍 I/O。这里抽出公共实现，
-    让调用方读一次、两处复用。
-    解码顺序与 parse_novel_details 保持一致，保证两条路径结果相同。
-    """
-    with open(file_path, 'rb') as f:
-        raw_data = f.read()
-
-    if raw_data[:3] == b'\xef\xbb\xbf':
-        return raw_data, raw_data[3:].decode('utf-8')
-    if raw_data[:2] == b'\xff\xfe':
-        return raw_data, raw_data[2:].decode('utf-16-le')
-    if raw_data[:2] == b'\xfe\xff':
-        return raw_data, raw_data[2:].decode('utf-16-be')
-
-    for enc in ('utf-8', 'gbk', 'gb18030', 'big5'):
-        try:
-            return raw_data, raw_data.decode(enc)
-        except UnicodeDecodeError:
-            continue
-
-    try:
-        detected = chardet.detect(raw_data[:65536]).get('encoding') or 'utf-8'
-    except Exception:
-        detected = 'utf-8'
-    return raw_data, raw_data.decode(detected, errors='ignore')
 
 
 def compute_work_id(file_path, _use_cache=True, text=None):
@@ -3290,17 +3231,6 @@ def find_similar_work_id(hashes, candidates, threshold=WORK_ID_MATCH_THRESHOLD):
 
 
 #==================== 名称标准化 =====================
-def normalize_name(name, type='site'):
-    if not name or name == '未知作者' or name == '未知网站' or name == '未知':
-        return name
-    if type == 'site':
-        return name.strip().lower()
-    if type == 'author':
-        return name.lower()
-    if type == 'tag':
-        return name.lower()
-    return name.strip()
-
 #==================== 解析进度信息 =====================
 def parse_progress(filename):
     progress_pattern = r"【([^】]+)】"
@@ -4079,7 +4009,7 @@ def backfill_chapter_media(on_progress=None, limit=None):
         done += 1
         fp = os.path.join(NOVEL_DIR, path)
         try:
-            raw, content = read_and_decode_novel(fp)
+            raw, content, _enc = read_and_decode_novel(fp)
             lines = re.split(r'\r?\n|\r', content)
             total_lines = len(lines)
             for idx, start, end in items:
@@ -4254,7 +4184,7 @@ def parse_novel_details(file_path, prefetched=None):
     t1 = time.time()
     if prefetched is not None:
         # 调用方（扫描流程）已经读过盘，这里不再重复读整本
-        raw_data, content = prefetched
+        raw_data, content, _enc = prefetched
         print(f"   ⏱️ 复用预读内容（跳过重复读取）")
     else:
         with open(file_path, 'rb') as f:
@@ -4925,8 +4855,8 @@ def _scan_core(full_scan=False):
 
                     prefetched = None
                     if not work_id or not details_cached:
-                        raw_data, text = read_and_decode_novel(file_path)
-                        prefetched = (raw_data, text)
+                        raw_data, text, _enc = read_and_decode_novel(file_path)
+                        prefetched = (raw_data, text, _enc)
 
                     if not work_id:
                         work_id = compute_work_id(
