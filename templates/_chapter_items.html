@@ -13,12 +13,15 @@
    与详情页统计条（novel_detail.html 的 .stats）保持一致；
    二级不用 chevron-right（> 形），避免和可折叠箭头混淆（2026-12-16）。 #}
 {% set level_icons = {1: 'table-of-contents', 2: 'list-ordered', 3: 'file-text'} %}
+{# 阅读页链接的目标：详情页首屏传的是真实 file_path，懒加载接口（/api/novel_chapters）
+   只传 url_token —— 只认 file_path 会拼出 /read//9 这种空路径。 #}
+{% set chap_target = file_path if file_path is defined else url_token %}
 {% for chapter in chapters %}
 {% set lv = chapter.level %}
 {% set lv_icon = level_icons.get(lv, 'list') %}
 {# 空章节（纯卷名/分隔标题）也给链接：点进去能看到卷名，翻页时才知道走到哪一卷。
    只用 is-empty 做视觉弱化，不再摘掉入口。 #}
-<a href="{{ url_for('read_chapter', file_path=file_path, line_number=chapter.line_number, list_page=back_page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}"
+<a href="{{ url_for('read_chapter', file_path=chap_target, line_number=chapter.line_number, list_page=back_page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}"
     class="chapter-item chapter-level{{ lv }}{% if chapter.is_empty %} is-empty{% endif %}">
     {{ icon(lv_icon, 'sm', cls='chapter-lv-icon') }}
 
