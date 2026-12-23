@@ -3,6 +3,12 @@
 面向想改代码、二次开发，或者让 AI 助手帮你维护部署的人。
 日常使用看 [README.md](README.md)，命令速查看 [DOCKER-NOTES.md](DOCKER-NOTES.md)。
 
+> **本文是两版共有规则的主本。** 桌面版
+> （[novel-manager-desktop](https://github.com/ufowangjian-cmyk/novel-manager-desktop)）
+> 的 `DEVELOPMENT.md` 是本文的精简副本，只留桌面版专属内容（Windows 托盘、单文件结构、
+> EmEditor 联动、TXT 体检）。共有规则（TXT 元数据、标签提取、阅读页渲染、简介预览提取、
+> 章节识别）改在这里，桌面版按需取用，避免两处各写一套。
+
 ---
 
 ## 架构：源码挂载，不在镜像里
