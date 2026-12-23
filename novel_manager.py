@@ -33,7 +33,7 @@ from novel_core import (
     _BARE_CHAPTER_ALT, _BARE_CHAPTER_WORDS, _clean_line, _META_PREFIXES,
     _IMG_MARK_RE, _SEPARATOR_RE, _PURE_DATE_RE, _ANY_DATE_RE, _PUBLISH_WORDS,
     is_level3, is_chapter_line, is_chapter_line_strict, is_meta_line,
-    is_multi_level_title, relax_multi_level_empty,
+    is_multi_level_title, relax_multi_level_empty, page_has_content,
     is_separator_line, is_image_line,
     # 简介与预览
     _INTRO_MARKERS, _INTRO_MAX_CHARS, _INTRO_IMAGE_LINE_RE,
@@ -6794,58 +6794,6 @@ def load_novel_content(file_path):
             print(f"🧹 行缓存超预算，淘汰 {os.path.basename(evicted_path)}")
 
     return content, lines, encoding
-
-#==================== 判断当前页是否有正文 ====================
-# 阅读页用「纯符号行」和「章节标题行」来判断本页是不是空页，
-# 空页会显示「本章节无正文内容」占位图。
-#
-# ⚠️ 这里的判定规则**故意比 LEVEL1/2/3_PATTERN 宽松**，是对原模板逻辑的等价搬迁：
-#   1) 标题判定用「以『第』开头 且 含 章/卷/篇/节/回/部/集」，而 LEVEL*_PATTERN 是严格正则。
-#      因此「楔子」「序章」「正文」「第3节 出发」在这里算**正文**，在正则里算标题。
-#   2) 分隔符只剔除符号、**不剔除数字**，因此纯数字行（页码/字数残留）算正文，
-#      而 is_separator 的正则把 \d 也算分隔符。
-# 这两点差异会影响实际渲染结果（实测约 19.5% 的页面结论相反），
-# 所以不要为了「消除重复」把它合并到 LEVEL*_PATTERN / is_separator 上，
-# 否则大量本来正常显示的页面会开始出现「无正文」占位图。
-_SEPARATOR_CHARS = ('*', '＊', '—', '－', '–', '─', '━', '▬', '■', '□', '≡', '█',
-                    '~', '～', '…', '·', '•', '。', '．', '・', '#', '/', '|', '+',
-                    '❖', '✧', '⋆', '✽', '❋', '⁂', '◆')
-_TITLE_KEYWORDS = ('章', '卷', '篇', '节', '回', '部', '集')
-
-
-def page_has_content(lines):
-    """判断本页是否存在「真正的正文」（排除章节标题行与纯符号分隔行）
-
-    Args:
-        lines: 当前页的行列表（content_lines）
-
-    Returns:
-        bool: True 表示有正文，False 表示整页都是标题/分隔符/空行
-    """
-    if not lines:
-        return False
-
-    for line in lines:
-        trimmed = (line or '').strip()
-        if not trimmed:
-            continue
-
-        # 章节标题行：以「第」开头且含章节关键字
-        if trimmed.startswith('第') and any(k in trimmed for k in _TITLE_KEYWORDS):
-            continue
-
-        # 纯符号分隔行：10 字以内且剔除符号后为空
-        if len(trimmed) <= 10:
-            chars = trimmed
-            for ch in _SEPARATOR_CHARS:
-                chars = chars.replace(ch, '')
-            if not chars:
-                continue
-
-        # 只要有一行既不是标题也不是分隔符，就算有正文
-        return True
-
-    return False
 
 
 @app.route('/read/<path:file_path>/<int:line_number>')

@@ -1312,6 +1312,27 @@ body.dark-mode .separator[data-type="ellipsis"] {
   overflow-wrap: break-word;
 }
 
+/* 无正文页（整页只有卷名/分隔符）：用一张随机背景图占位，别让人对着一片空白 */
+.blank-chapter {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.blank-chapter img {
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  opacity: 0.8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.blank-chapter-tip {
+  margin-top: 16px;
+  color: #999;
+  font-size: 14px;
+}
+
 
 /* 6.4 朗读高亮 */
 .content-line.speech-highlight {
@@ -2449,18 +2470,10 @@ body.dark-mode .pretty-link:hover {
 }
 
 /* ===== 空章节（只有标题没有正文）=====
-   渲染为 <span> 而非 <a>：不可点击、不可聚焦。
-   正文颜色与普通章节一致（保证可读性），只靠右侧小标记区分。 */
+   仍渲染成 <a> 可点击：点进去能看到卷名，自动翻页时才知道走到哪一卷；
+   只做视觉弱化（文字变淡 + 右侧「空」标记），不摘掉导航入口。 */
 .toc-item.is-empty {
-  cursor: default;
-  /* 阻止长按选中/高亮，强化「不可交互」语义 */
-  user-select: none;
-}
-
-.toc-item.is-empty:hover,
-.toc-item.is-empty:active {
-  /* 覆盖 .toc-item:hover 的背景变化，不可点击就没有悬停反馈 */
-  background: transparent;
+  color: var(--color-text-tertiary);
 }
 
 .toc-empty-badge {
