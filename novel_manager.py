@@ -2412,12 +2412,11 @@ def monitor_cache(func):
 
 # ==================== 辅助函数 ====================
 def get_file_hash(file_path):
-    try:
-        stat = os.stat(file_path)
-        return f"{stat.st_size}_{stat.st_mtime}"
-    except Exception as e:
-        logger.warning(f"获取文件哈希失败：{e}")
-        return None
+    """文件快速指纹（大小 + 纳秒 mtime，实现在 novel_core.get_file_hash）"""
+    value = nc.get_file_hash(file_path)
+    if value is None:
+        logger.warning(f"获取文件哈希失败：{file_path}")
+    return value
 
 #==================== 获取数据哈希 =====================
 def get_data_hash(data):
@@ -4075,7 +4074,7 @@ def parse_novel_details(file_path, prefetched=None):
         content = content[1:]
 
     content = content.lstrip('\ufeff\u200b\u200c\u3000')
-    lines = content.splitlines()
+    lines = re.split(r'\r?\n|\r', content)
 
     # ========== 简介提取（统一走 extract_intro_clean）==========
     # 简介段起止由 extract_intro_clean 内部判定（元数据行跳过 → 首个章节标题截止），
