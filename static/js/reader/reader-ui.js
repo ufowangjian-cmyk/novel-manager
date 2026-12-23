@@ -1075,12 +1075,21 @@
         window.location.href = '?line=' + line;
     }
     // ==================== 章节标题美化 ====================
+    // 无序号章节词表（楔子/外传/番外…）唯一来源是 novel_core._BARE_CHAPTER_WORDS，
+    // 由后端渲染时注入到 window.NM_BARE_CHAPTER_ALT。加词只改 novel_core.py，
+    // 下面的兜底值只在后端未注入（缓存了旧页面）时使用，无需跟着同步。
+    const BARE_CHAPTER_ALT = window.NM_BARE_CHAPTER_ALT
+        || '楔子|引子|引言|前言|前传|外传|后传|序言|正文|番外|间幕|后记|尾声';
+
     function styleChapterTitles() {
         const lines = document.querySelectorAll('.content-line');
         // 每个正则两个捕获组：1 = 章节号，2 = 标题
         // 注意：chapterPart 用捕获组，titlePart 用 (.*)
         const level1Pattern = /^\s*(第(?:\d+|[〇零一二三四五六七八九十百千万]+)[册集卷部]|[上下前后中终序][册集卷部])\s*[：:·\s]*(.*)$/;
-        const level2Pattern = /^\s*(第(?:\d+|[〇零一二三四五六七八九十百千万]+)[篇章]|[上下前后中终序][篇章]|楔子|引子|引言|前传|前言|外传|正文|番外|间幕|序言|后记|尾声)\s*[：:·\s]*(.*)$/;
+        const level2Pattern = new RegExp(
+            '^\\s*(第(?:\\d+|[〇零一二三四五六七八九十百千万]+)[篇章]|[上下前后中终序][篇章]|'
+            + BARE_CHAPTER_ALT + ')\\s*[：:·\\s]*(.*)$'
+        );
         const level3Pattern = /^\s*(第(?:\d+|[〇零一二三四五六七八九十百千万]+)[节回幕目]|[上下前后中终序][节回幕目])\s*[：:·\s]*(.*)$/;
         lines.forEach(line => {
             const originalText = line.textContent;
