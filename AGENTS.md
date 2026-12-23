@@ -113,7 +113,7 @@
 - **主程序是单文件、38 万字节**，不要整体重写。先 `grep` 定位函数，读上下文再改。
 - 本版**没有 CSRF 校验**（那是桌面版的东西），不要照抄过来给表单加 `X-CSRF-Token`。
 - 写接口一律要登录态；多用户相关逻辑别绕过 `admin` 判定。
-- 隐私与版权的东西不进库：`data/`（例外 `data/emoji_mapping.json`、`data/tag_base_density.json`）、
+- 隐私与版权的东西不进库：`data/`（例外仅 `data/emoji_mapping.json`）、
   `static/fonts/`（商业授权字体）、`static/images/`、`static/emojis/`、`docker-compose.yml`（用 `.example.yml`）、`.env`。
 - 元数据解析规则见 `DEVELOPMENT.md`；改解析器要同步改那份文档。
 - 作者手写的颜文字、表情符号保持原样，不要补图、不要替换。
