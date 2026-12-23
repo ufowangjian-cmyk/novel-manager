@@ -3406,9 +3406,9 @@ def parse_file_content_fast(file_path):
         cached_hash, cached_result = tag_parse_cache[file_path]
         if cached_hash == current_hash:
             return cached_result
-    
+
     header = read_file_header(file_path, max_size=65536)
-    
+
     if not header:
         result = {
             'title': '解析失败',
@@ -3423,16 +3423,16 @@ def parse_file_content_fast(file_path):
         }
         tag_parse_cache[file_path] = (current_hash, result)
         return result
-    
+
     lines = re.split(r'\r?\n|\r', header)
-    
+
     title = strip_txt_ext(os.path.basename(file_path))
     author = "未知作者"
     site = "未知网站"
     link = ""
     publish_date = "未知"
     tags_from_meta = []
-    
+
     meta_keywords = [
         '书名：', '作者：', '链接：', '标签：', '内容简介：', '说明：',
         # 封面/配图行也是元数据。漏了它，这一行会走 else 分支把元数据块判成结束
@@ -3443,28 +3443,28 @@ def parse_file_content_fast(file_path):
         '首发于：', '首发于', '发布于：', '发布于', '发表于：', '发表于',
         '发布：', '发布', '首发：', '首发', '发表：', '转发：', '独发于', '转发于'
     ]
-    
+
     found_meta = False
     meta_ended = False
-    
+
     for line in lines[:30]:
         line = line.replace('\ufeff', '').strip()
         if not line:
             if found_meta:
                 meta_ended = True
             continue
-        
+
         if meta_ended:
             break
-        
+
         is_meta_line = any(line.startswith(kw) for kw in meta_keywords)
-        
+
         date_match = re.search(r'(\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?)', line)
         publish_keywords = ['首发于', '发布于', '发表于', '发布', '首发', '发表', '转发', '独发']
         has_date_and_publish = date_match and any(kw in line for kw in publish_keywords)
         is_date_only = re.match(r'^\s*\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?\s*$', line)
         is_meta_line = is_meta_line or has_date_and_publish or is_date_only
-        
+
         if line.startswith('链接：') or line.startswith('链接:'):
             found_meta = True
             link = line[3:].strip()
@@ -3473,17 +3473,17 @@ def parse_file_content_fast(file_path):
                 if link_match:
                     link = link_match.group(1)
             continue
-        
+
         if line.startswith('标签：'):
             found_meta = True
             tag_raw = line[3:].strip()
             tags_list = re.split(r'[ /＃#，,、；;|、\s]+', tag_raw)
             tags_from_meta = [t.strip() for t in tags_list if t.strip()]
             continue
-        
+
         if is_meta_line:
             found_meta = True
-            
+
             if line.startswith('书名：') and title == strip_txt_ext(os.path.basename(file_path)):
                 title = line[3:].strip()
             elif line.startswith('作者：'):
@@ -3496,7 +3496,7 @@ def parse_file_content_fast(file_path):
                     author = normalize_name(author_raw, 'author')
             else:
                 publish_keywords = ['首发于：', '首发于', '发布于：', '发布于', '发表于：', '发表于', '发布：', '发布', '首发：', '首发', '发表：', '转发：', '独发于', '转发于']
-                
+
                 found_site = False
                 for keyword in publish_keywords:
                     pos = line.find(keyword)
@@ -3509,7 +3509,7 @@ def parse_file_content_fast(file_path):
                                 if not re.search(r'第[0-9零一二三四五六七八九十百千万]+[篇部章节回目]', after_keyword):
                                     site = normalize_name(after_keyword, 'site')
                                     found_site = True
-                        
+
                         if publish_date == '未知':
                             date_match = re.search(r'(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})[日]?', line)
                             if date_match:
@@ -3517,7 +3517,7 @@ def parse_file_content_fast(file_path):
                                 month = month.zfill(2)
                                 day = day.zfill(2)
                                 publish_date = f"{year}-{month}-{day}"
-                        
+
                         if found_site and publish_date != '未知':
                             break
         else:
@@ -3531,7 +3531,7 @@ def parse_file_content_fast(file_path):
                     continue
                 if len(line_clean) > 15 or re.search(r'[，。！？；：、]', line_clean):
                     meta_ended = True
-    
+
     file_size = os.path.getsize(file_path)
     estimated_words = file_size // 2
 
@@ -3548,16 +3548,16 @@ def parse_file_content_fast(file_path):
             title_count += 1
             if title_count >= 200:
                 break
-    
+
     titles_text = ' '.join(chapter_titles)
     body_text_lower = header[:30000].lower()
     combined_text_lower = titles_text + ' ' + body_text_lower
 
-    # 标签权重用的信号源（都是小写文本，命中次数越多越相关）
-    # 「简介」以前和 body 用的是同一段 header[:30000]：等于给正文命中又加 2 分，
-    # 四层权重名存实亡。现在单独取真正的简介区，取不到就留空（不参与打分）。
-    _intro_raw = extract_intro_clean(lines)
-    intro_text = '' if _intro_raw in ('无简介', '') else _intro_raw.lower()
+    # 简介：与 parse_novel_details 走同一套提取函数，避免两条路径给出不同结果
+    intro = extract_intro_clean(lines)
+    # 「简介」单独作为标签打分的信号源：以前和正文共用 header[:30000]，
+    # 等于正文命中双计分，权重分层名存实亡。取不到简介就留空、不参与打分。
+    intro_text = '' if intro in ('无简介', '') else intro.lower()
     filename_text_lower = (os.path.basename(file_path) + ' ' + title).lower()
 
     tags_set = set()
@@ -3577,14 +3577,13 @@ def parse_file_content_fast(file_path):
             tags_set.add(tag)
             tag_sources['meta'].add(tag)
 
-    tag_keywords_lower = [kw.lower() for kw in TAG_KEYWORDS]
     if CONFIG.get('auto_tag_enabled', True):
         # 信号分层打标（2026-12-17）：强信号命中即打，正文需过自适应门槛。
         # 详见 TAG_DENSITY_FACTOR 上方注释。
         strong_text = (tag_sources['filename'] + ' ' + tag_sources['chapter']
                        + ' ' + tag_sources['intro']).lower()
         body_len = len(body_text_lower)
-        for idx, keyword_lower in enumerate(tag_keywords_lower):
+        for original_keyword, keyword_lower in zip(TAG_KEYWORDS, TAG_KEYWORDS_LOWER):
             # ⚠️ 配图/视频/音频 是「文件系统存在性标记」，必须由磁盘检测决定，
             # 不能参与正文关键词匹配。
             # 曾经的 bug：这三个词在 TAG_KEYWORDS 里，而这里匹配的是正文前
@@ -3606,7 +3605,7 @@ def parse_file_content_fast(file_path):
                 hit = nc._tag_keyword_hits(body_text_lower, keyword_lower,
                                         min_count, min_per_10k, body_len)
             if hit:
-                tags_set.add(nc.normalize_tag(TAG_KEYWORDS[idx], TAG_ALIAS_TO_MAIN))
+                tags_set.add(nc.normalize_tag(original_keyword, TAG_ALIAS_TO_MAIN))
 
     # ===== 在 parse_file_content_fast 中 =====
 
@@ -3632,7 +3631,7 @@ def parse_file_content_fast(file_path):
         if media_types['audio']:
             tags_set.add('音频')
             tag_sources['status'].add('音频')
-        
+
     tags = list(tags_set)
 
     if tags:
@@ -3647,30 +3646,21 @@ def parse_file_content_fast(file_path):
         # 同时解决了 set 顺序受哈希随机化影响、每次重启顺序都变的问题。
         tags = nc.score_tags(tags, tag_sources)
 
-    intro = "无简介"
-    intro_pattern = re.compile(r'简介[：:]\s*(.*?)(?=\n\s*第|\n\s*$|\n\s*\[|$)', re.DOTALL)
-    intro_match = intro_pattern.search(header[:10000])
-    if intro_match:
-        intro_raw = intro_match.group(1).strip()
-        intro_lines = [line.strip() for line in intro_raw.split('\n') if line.strip()]
-        intro = '\n'.join(intro_lines)
-        if len(intro) > 2000:
-            intro = intro[:2000] + '...'
-    
-    # 🔥 新增：没有简介时提取正文预览
-    preview = None
-    if intro == '无简介':
-        preview = extract_preview_clean(lines)
-    
-    # 「封面：https://…」行：补封面工具插在「作者：」下面的一行。
-    # 只看头部前 200 行；不要求在简介块内（书库大多数书没有「简介：」行，
-    # 而 extract_preview_clean 会把这类封面行当元数据丢掉，所以必须单独认）。
+    # 预览无条件提取：即使有简介也留一份正文开头，
+    # 前端在卡片上展示时更丰富，且两边缓存字段才能对齐。
+    preview = extract_preview_clean(lines)
+
+    # 「封面：https://…」声明行：补封面工具写在「作者：」的下一行。
+    # 这一行属于元数据、不进简介段，所以不能靠 intro/preview 去找，
+    # 必须单独扫一遍文件头（两版 parse_file_content_fast 同款）。
+    # 用宽泛的 https?:// 匹配：封面链接可能不带图片扩展名（如 …?id=123），
+    # 要求扩展名的专用正则会漏掉这类封面。
     cover_url = ''
     for _line in lines[:200]:
         _t = _line.strip(' \t\r\n\u3000')
         if not _t or not _t.startswith('封面'):
             continue
-        _m = _IMG_URL_RE.search(_t)
+        _m = re.search(r'https?://\S+', _t)
         if _m:
             cover_url = _m.group(0)
             break
@@ -3689,7 +3679,7 @@ def parse_file_content_fast(file_path):
         'preview': preview,   # 🔥 新增
         'cover_url': cover_url
     }
-    
+
     tag_parse_cache[file_path] = (current_hash, result)
     return result
 
@@ -4087,16 +4077,20 @@ def parse_novel_details(file_path, prefetched=None):
     content = content.lstrip('\ufeff\u200b\u200c\u3000')
     lines = content.splitlines()
 
-    # ========== 全新的简介提取逻辑 ==========
+    # ========== 简介提取（统一走 extract_intro_clean）==========
+    # 简介段起止由 extract_intro_clean 内部判定（元数据行跳过 → 首个章节标题截止），
+    # 这里不再重复维护一套 meta_end_line / chapter_start_line 的边界推导。
     intro = extract_intro_clean(lines)
 
     # 没有简介时，提取正文开头作为预览
-    preview = None
+    # 预览无条件提取；intro 单独判定
+    preview = extract_preview_clean(lines)
     if intro == '无简介':
-        preview = extract_preview_clean(lines)
         print(f"📝 无简介，提取预览: {len(preview) if preview else 0} 字")
+    elif len(intro) > 50:
+        print(f"📝 提取简介: {intro[:50]}...")
     else:
-        print(f"📝 提取简介: {intro[:50]}..." if len(intro) > 50 else f"📝 提取简介: {intro}")
+        print(f"📝 提取简介: {intro}")
 
     # 章节提取逻辑
     chapters_level1 = []
