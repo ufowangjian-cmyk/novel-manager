@@ -780,17 +780,23 @@
                         }}</span>{% endif %}
                 </div>
                 <div class="novel-card-meta">
-                    <span class="novel-card-date">{{ icon('calendar', 'sm') }} <span
-                            class="novel-card-date-text">{{ novel.publish_date or '未知' }}</span></span>
+                    {# 日期/网站未知时整项隐藏（含分隔符），口径与 _random_card.html 一致；
+                       详情页仍显示「未知」，勿同步 #}
+                    {% if novel.publish_date and novel.publish_date != '未知' %}
+                    <span class="novel-card-date"><span
+                            class="novel-card-date-text">{{ novel.publish_date }}</span></span>
                     <span class="meta-sep" aria-hidden="true">·</span>
+                    {% endif %}
                     {# 发表网站：纯文本展示（不做成链接，与标签同理防误触）；
                        大小写美化与桌面表格同款，超长省略由 CSS 处理 #}
+                    {% if novel.site and novel.site != '未知网站' %}
                     {% set display_site = novel.site %}
                     {% if novel.site|lower in ['sis001', 'eyny', 's8', 'sexinsex'] %}
                     {% set display_site = novel.site|upper if novel.site.isupper() else novel.site|capitalize %}
                     {% endif %}
                     <span class="novel-card-site">{{ display_site }}</span>
                     <span class="meta-sep" aria-hidden="true">·</span>
+                    {% endif %}
                     <span class="novel-card-count">
                         {% if novel.word_count >= 10000 %}
                         {{ '{:.1f}'.format(novel.word_count / 10000) }}万字

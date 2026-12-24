@@ -884,7 +884,6 @@ td:nth-child(6) a {
     white-space: nowrap;
 }
 
-.novel-card-date .ic,
 .novel-card-count,
 .novel-card-meta .progress-badge {
     flex-shrink: 0;
