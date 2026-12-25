@@ -1,7 +1,9 @@
 # 开发与维护说明（Docker 版）
 
 面向想改代码、二次开发，或者让 AI 助手帮你维护部署的人。
-日常使用看 [README.md](README.md)，命令速查看 [DOCKER-NOTES.md](DOCKER-NOTES.md)。
+日常使用看 [README.md](README.md)；只想敲命令的话直接跳末节「附录：运维命令速查」。
+文档只有三份：本文给改代码的人与 AI，`README.md` 给使用者，`AGENTS.md` 只放读了前两份
+仍会踩错的硬约束。**同一件事只在一片文档里写**，多写一处就多一处会过期的。
 
 > **本文是两版共有规则的主本。** 桌面版
 > （[novel-manager-desktop](https://github.com/ufowangjian-cmyk/novel-manager-desktop)）
@@ -38,10 +40,10 @@ volumes:
 
 ```
 PID 1  docker-init（由 compose 的 init: true 注入，负责回收僵尸进程）
-  └─ gunicorn -w 1 --threads 4 --max-requests 500 -b [::]:5000 novel_manager:app
+  └─ gunicorn -w 1 --threads 4 -b [::]:5000 novel_manager:app
 ```
 
-三个设计决定，改动时注意配套：
+四个设计决定，改动时注意配套：
 
 **① PID 1 由 compose 的 `init: true` 提供**
 
@@ -62,6 +64,19 @@ compose 声明了 IPv6 网络，`ports: "5000:5000"` 会同时发布 IPv4 和 IP
 表现为外网 v6 客户端连上又断、卡几秒才回退 v4。
 引号是为了防止 shell 把 `[::]` 当 glob 展开。
 
+**④ 绝不加 `--max-requests` / `--max-requests-jitter`**
+
+扫描是**后台线程**：gunicorn 回收 worker 时线程一起消失，全量扫描跑到一半被硬打断，
+而且不留痕迹（看着像程序自己重启了）。触发门槛很低——前端每 0.4s 轮询一次扫描进度，
+500 次请求约 3.5 分钟就到，正好撞上全量扫描的耗时。
+
+内存回收不靠重启 worker：应用内有定时缓存清理，扫描结束和每 100 本会 `malloc_trim`，
+常驻实测约 85MB。
+
+> 历史：2026-11 之前的 compose 里曾带 `--max-requests 500 --max-requests-jitter 100`，
+> 后来发现它会掐断扫描才去掉。**`docker-compose.example.yml` 里的同名参数已同步删除**，
+> 若你在旧部署里还看到这两个参数，删掉。
+
 ---
 
 ## 数据存储
@@ -72,12 +87,14 @@ compose 声明了 IPv6 网络，`ports: "5000:5000"` 会同时发布 IPv4 和 IP
 |---|---|---|
 | `config.json` | 全局配置 + **用户表（含 scrypt 密码哈希）** | ❌ 含账号与个人偏好 |
 | `secret_key` | 会话签名密钥，权限 600 | ❌ 泄露可伪造登录态 |
-| `novel_cache.db` | **书籍缓存（SQLite，约 15MB）** | ❌ 可重建 |
+| `novel_cache.db` | **书籍缓存（SQLite，约 20–30MB，随书量变化）** | ❌ 可重建 |
 | `reading_records/` | 每用户一个阅读记录文件 | ❌ 隐私 |
 | `tag_rules.json` | 标签规则 | ⭕ 个性化积累 |
 | `image_mapping.json` | 配图映射 | ⭕ |
 | `emoji_mapping.json` | 表情映射 | ⭕ 需配合 `static/emojis/` |
 | `scan_stats.json` | 上次扫描的统计与中断标记 | ❌ 可重建 |
+| `scan_progress.json` | 上次扫描的进度快照（前端轮询用） | ❌ 可重建 |
+| `home_pages.json` | 每人上次停留的书架页码（2026-12-09 从 `config.json` 挪出，避免多 worker 用旧副本整包覆盖） | ⭕ 丢了只影响体验 |
 | `scan.lock` / `scheduler.lock` | 扫描 / 调度互斥锁 | ❌ |
 
 `reading_records/` 是多用户设计的体现：每人一个 `records_<hash>.json`，互相独立。
@@ -561,7 +578,7 @@ docker restart novel-manager
 
 注意 `data/secret_key` 要一起带走，否则所有用户需要重新登录。
 
-`data/novel_cache.db` 可以不带（15MB，启动后扫一遍就有）：不带时新机器首次启动
+`data/novel_cache.db` 可以不带（约 20–30MB，启动后扫一遍就有）：不带时新机器首次启动
 会走「库不存在 + 无旧 JSON」的分支，直接进入全量扫描。要带的话请先 `docker stop`，
 运行中的 SQLite 库直接拷可能拿到未提交的事务。
 
@@ -634,7 +651,7 @@ docker restart novel-manager
 ## 内置字体（全开源 + unicode-range 分包，2026-11-12）
 
 原来 9 个内置字体里有 6 个是商业字体（方正大标宋/仿宋/楷体、汉仪文黑、兰亭羲之黑、仓耳今楷），
-分享部署目录有授权风险。2026-11-12 全部换成 **SIL OFL 开源字体**（现 7 套可选），并按 unicode-range 分包：
+分享部署目录有授权风险。2026-11-12 全部换成 **SIL OFL 开源字体**（现 **9 套**可选），并按 unicode-range 分包：
 
 | 家族（CSS 里的名字） | 上游 | 目录 | 用在 |
 |---|---|---|---|
@@ -645,6 +662,8 @@ docker restart novel-manager
 | `寒蝉圆体内置` | ChillRoundGothic ExtraLight（思源黑体圆角化） | `static/fonts/chillround/` | 可选：更细的圆体 |
 | `得意黑内置` | Smiley Sans Oblique（倾斜黑，标题用） | `static/fonts/smiley/` | 可选：标题 |
 | `朱雀仿宋内置` | Zhuque Fangsong v0.212（技术预览版，OFL） | `static/fonts/zhuque/` | 可选：引号/括号等装饰 |
+| `猫啃硬笔楷书内置` | MaokenYingBiKaiShuJ v0.20（OFL，2026-11-24 加） | `static/fonts/maoken-kaishu/` | 可选：楷体 |
+| `九成宫欧楷内置` | Jiuchenggong Ouyang Kai V8（OFL，2026-12-20 加，4 字重） | `static/fonts/jiuchenggong-*/` | 可选：欧楷 |
 
 **已知缺口与补丁**：上游网页分包版 `lxgw-wenkai-webfont@1.7.0` 的 97 个分片里**没有单引号
 U+2018/2019**（完整 TTF 里有，500 宽），所以「单引号字体」若选霞鹜文楷，那两个字会
@@ -658,22 +677,25 @@ U+2018/2019**（完整 TTF 里有，500 宽），所以「单引号字体」若�
 `static/fonts/` **不在仓库里**（`.gitignore` 里），原因有两个：总共 **72MB**，以及其中三套是
 从 TTF 现切的、产物随切片参数变化，提交进 Git 只会让仓库变大还产生无意义的二进制 diff。
 
-**所以拉到代码后字体是空的**。站点照样能跑，但 7 套内置字体全部 404，阅读页退回系统字体。
-按下面这份清单生成一次即可（一次性下载约 50MB，切完 72MB 落盘，约 10 分钟）。
+**所以拉到代码后字体是空的**。站点照样能跑，但 9 套内置字体全部 404，阅读页退回系统字体。
+按下面这份清单生成一次即可（一次性下载约 50MB，切完约 72MB 落盘，约 10 分钟）。
 
-#### 一览：7 套字体、各自的来源和产物
+#### 一览：9 套字体、各自的来源和产物
 
-| 家族 | 上游 | 获取方式 | 产物 |
+| 家族 | 上游 | 获取方式 | 产物（2026-12 实测） |
 |---|---|---|---|
-| `思源黑体内置` | Noto Sans SC | Google Fonts **已分包** | `noto-sans/` 101 片 / 6.9MB |
-| `思源宋体内置` | Noto Serif SC | 同上 | `noto-serif/` 101 片 / 9.9MB |
-| `霞鹜文楷内置` | LXGW WenKai Mono | jsDelivr **已分包** | `wenkai-mono/` 194 片（400+700）/ 13MB |
-| `未来圆内置` | WeiLaiYuan SC | **只能自切**（需本地 TTF） | `weilaiyuan/regular|medium/` 各 106 片 / 26MB |
-| `寒蝉圆体内置` | ChillRoundGothic ExtraLight | GitHub 上的 OTF，自切 | `chillround/` 78 片 / 9.0MB |
-| `得意黑内置` | Smiley Sans Oblique | GitHub release 里的 TTF，自切 | `smiley/` 27 片 / 1.9MB |
-| `朱雀仿宋内置` | Zhuque Fangsong v0.212 | GitHub release 里的 TTF，自切 | `zhuque/` 37 片 / 6.4MB |
+| `思源黑体内置` | Noto Sans SC | Google Fonts **已分包** | `noto-sans/` 101 片 / 4.6MB |
+| `思源宋体内置` | Noto Serif SC | 同上 | `noto-serif/` 101 片 / 6.0MB |
+| `霞鹜文楷内置` | LXGW WenKai Mono | jsDelivr **已分包** | `wenkai-mono/` 196 片（400+700+单引号补丁）/ 8.9MB |
+| `未来圆内置` | WeiLaiYuan SC | **只能自切**（需本地 TTF） | `weilaiyuan/regular` 与 `medium` 各 106 片 / 共 18.7MB |
+| `寒蝉圆体内置` | ChillRoundGothic ExtraLight | GitHub 上的 OTF，自切 | `chillround/` 78 片 / 6.6MB |
+| `得意黑内置` | Smiley Sans Oblique | GitHub release 里的 TTF，自切 | `smiley/` 27 片 / 1.3MB |
+| `朱雀仿宋内置` | Zhuque Fangsong v0.212 | GitHub release 里的 TTF，自切 | `zhuque/` 37 片 / 4.8MB |
+| `猫啃硬笔楷书内置` | MaokenYingBiKaiShuJ v0.20 | jsDelivr（GitHub 直连不通时） | `maoken-kaishu/` 22 片 / 3.4MB |
+| `九成宫欧楷内置` | Jiuchenggong V8（4 字重） | jsDelivr `gradetwo/jiuchenggong` | 4 个目录各 35 片 / 共 18.1MB |
 
-7 套齐全时 `static/css/font.css` 应生成 **752 条** `@font-face`。
+9 套齐全时 `static/css/font.css` 约 **914 条** `@font-face`（2026-12 实测）。
+这个数字会随字体增删变化，**别把它当校验金标准**，看 `grep -c '@font-face'` 的实际输出。
 
 #### 方式 A：上游已经切好（思源两套、霞鹜文楷）——直接下，别自己切
 
@@ -863,11 +885,15 @@ mac_roman 编码**，写中文族名会抛 `UnicodeEncodeError`——中文只�
 
 ```bash
 cd static/fonts
-for d in noto-sans noto-serif wenkai-mono chillround smiley zhuque; do echo -n "$d "; ls $d/*.woff2 | wc -l; done
+for d in noto-sans noto-serif wenkai-mono chillround smiley zhuque maoken-kaishu; do
+  echo -n "$d "; ls $d/*.woff2 | wc -l
+done
 ls weilaiyuan/regular/*.woff2 | wc -l; ls weilaiyuan/medium/*.woff2 | wc -l
-# 期望：101 / 101 / 194 / 78 / 27 / 37，未来圆 regular 106、medium 106
+ls jiuchenggong-*/[a-z]*-[0-9][0-9][0-9].woff2 | cut -d/ -f1 | sort | uniq -c
+# 期望：101 / 101 / 196 / 78 / 27 / 37 / 22，未来圆 regular 106、medium 106，
+#       九成宫 4 个目录各 35 片
 
-grep -c '@font-face' ../css/font.css    # 期望 752
+grep -c '@font-face' ../css/font.css    # 2026-12 实测 914
 
 # 抽一片确认能访问、类型正确
 curl -o /dev/null -w '%{http_code} %{content_type}\n' \
@@ -921,14 +947,14 @@ curl -o /dev/null -w '%{http_code} %{content_type}\n' \
 否则用户选回「跟随正文」永远清不掉旧设置（`FONT_PREF_KEYS` 就是为此单列的）。
 
 
-每个目录 = `index.css`（带 unicode-range 的 @font-face）+ 97~106 个 woff2 分片（每片 50-100KB）。
-未来圆 / 寒蝉圆体 / 得意黑 / 朱雀仿宋是自己切的（cn-font-split 在 Windows 跑不起来）：`fontTools.subset` 按码位
-每 350 字切一片，106 片共 9.5MB。
+每个目录 = `index.css`（带 unicode-range 的 @font-face）+ 22~106 个 woff2 分片（每片 50-108KB）。
+除思源两套、霞鹜文楷、猫啃、九成宫从上游分包/自切来源不同外，未来圆 / 寒蝉 / 得意黑 / 朱雀
+都是自己切的（cn-font-split 在 Windows 跑不起来）：`fontTools.subset` 按码位每 350 字切一片。
 浏览器只下页面实际用到的字所在分片，一页通常几百 KB，而不是原来的整包 8MB。
 
-**`static/css/font.css` 是生成物**：把四份 `index.css` 拼起来，并把「同一批 URL 的三个字重块」
-合并成一条 `font-weight: 100 900`（Google 的三档字重共用同一组分片，合并后 699 条 → 396 条）。
-当前 432KB，gzip 后 126KB，随 `?v=mtime` 缓存 30 天。**别手改，改了要同步源码**。
+**`static/css/font.css` 是生成物**：把各目录的 `index.css` 拼起来，并把「同一批 URL 的三个字重块」
+合并成一条 `font-weight: 100 900`（Google 的三档字重共用同一组分片）。2026-12 现状：924KB /
+914 条 `@font-face`，gzip 后约 260KB，随 `?v=mtime` 缓存 30 天。**别手改，改了要同步源码**。
 
 **加载方式变了**：以前 `BUILTIN_FONTS` 里存单个 woff2 URL，用 `FontFace` 预载并显示进度；
 分包后没有"单个文件"可预载，`BUILTIN_FONTS` 里只留 `{ chunked: true, label }`，
@@ -936,11 +962,13 @@ curl -o /dev/null -w '%{http_code} %{content_type}\n' \
 交给 CSS 的 unicode-range 由浏览器按需取片。
 
 **换字体的正确顺序**（漏一步就白干）：
-1. 取上游分片（Google Fonts CSS2 + 现代 UA，或 jsDelivr 上的 `lxgw-wenkai-webfont`）
+1. 取上游分片（Google Fonts CSS2 + 现代 UA，或 jsDelivr 上的 `lxgw-wenkai-webfont` / 字体仓库）
 2. 分片落到 `static/fonts/<slug>/`，CSS 里的 URL 改成 `/static/fonts/<slug>/xxx.woff2`
 3. 重新生成 `static/css/font.css`
-4. 改四处清单：`templates/read_chapter.html`（`font_opts`）、`templates/config.html`
-   （`font_list` + `font_opts`）、`static/js/config.js`（`FONT_NAME_MAP`）、`static/js/common.js`（`BUILTIN_FONTS`）
+4. 改**五处**清单：`templates/_fonts.html`（`font_list`，配置页/阅读页下拉的共用来源）、
+   `templates/config.html`（`font_opts`）、`templates/read_chapter.html`（阅读页抽屉的
+   `data-*-font-family` 与选项）、`static/js/config.js`（`FONT_NAME_MAP`）、
+   `static/js/common.js`（`BUILTIN_FONTS`）
 5. **迁移 `data/config.json`**：字体存的是整串 font stack，换了家族名旧值会全部回退到默认，
    按"旧家族名 → 新 stack"逐键映射（含 `users/*/preferences/*` 里的每用户偏好）
 
@@ -951,7 +979,7 @@ curl -o /dev/null -w '%{http_code} %{content_type}\n' \
 | 信号源 | 范围 | 用途 |
 |---|---|---|
 | 元数据「标签：」行 | 前 30 行 | 显式标签，排序时置顶 |
-| 关键词 | 章节标题 + 头部前 30000 字符 | 命中即打标（`tag_rules.json` 的 655 条） |
+| 关键词 | 章节标题 + 头部前 30000 字符 | 命中即打标。词表在 `data/tag_rules.json`；文件不存在时用代码里的 `default_rules` 兜底。条数随自己维护变化（2026-12 这份 529 条），别把某个数字写死进文档 |
 | 章节标题 | 前 500 行内识别、最多 200 个 | 参与匹配，也用于打分 |
 | 完结 | 文件名含「完」或「完结」 | 状态标签 |
 | 配图 / 视频 / 音频 | 配图目录实际扫描 | 状态标签；**不参与文本匹配**（否则正文提到「视频」就打标） |
@@ -1023,17 +1051,8 @@ Python 模块名不能含连字符。
 程序检测到容器环境后忽略 `config.json` 里的 `novel_dir`，强制用 `/novels`。
 要换书库位置，改 compose 的挂载。
 
-**操作对应表**
-
-| 用户说 | 该执行 |
-|---|---|
-| 改了代码 | `docker restart novel-manager` |
-| 改了模板 / 静态文件 | `docker restart novel-manager` |
-| 改了 `storage/`（存储层） | `docker restart novel-manager` |
-| 改了 requirements.txt | `docker compose build && docker compose up -d` |
-| 改了 compose | `docker compose up -d` |
-| 看日志 | `docker logs novel-manager --tail 100` |
-| 数据备份 | 打包 `data/`，建议排除 `novel_cache.db*`（扫描即可重建的派生数据） |
+**「改了什么 → 敲什么」的唯一一份**在 `AGENTS.md`「三条硬约束 ①」那张表里，这里不再复述
+（复述一次就多一处会过期）。
 
 **注意事项**
 
@@ -1044,3 +1063,69 @@ Python 模块名不能含连字符。
 - PID 1 由 compose 的 `init: true` 提供，Dockerfile 里没有 tini 也没有 ENTRYPOINT，两者配套
 - 如果是通过 SSH 操作宿主机，git 推送走 SSH over 443（deploy key 已配好），
   **不需要开代理**；只有回退到 HTTPS + PAT 时才需要，详见 `推送指南.md`
+
+---
+
+## 附录：运维命令速查
+
+原先独立的 `DOCKER-NOTES.md` 已并入本节（2026-12-25）——两份文件各写一遍
+「改了什么敲什么」，必然会一处改了另一处忘。改代码前后该做什么看上面
+「构建与更新」和 `AGENTS.md` 的对应表，这里只管命令。
+
+### 进容器排查
+
+```bash
+docker exec -it novel-manager bash
+```
+
+进去后确认挂载与依赖：
+
+```bash
+ls /novels        # 书库挂上了没
+ls /app           # 代码挂上了没（应能看到 novel_manager.py、storage/）
+python -c "import flask, chardet, psutil; print('依赖 OK')"
+```
+
+### 生命周期
+
+```bash
+docker compose ps              # 状态（正常显示 Up / healthy）
+docker compose stop            # 停止，容器保留
+docker compose start           # 启动已停止的容器
+docker restart novel-manager   # 重启（改 *.py、templates/ 后）
+docker compose down            # 停止并删容器（data/ 保留）
+```
+
+### 彻底重建（出问题时）
+
+**首选** `./run-container.sh`：依次「构建 → 停旧容器 → 启动 → 等就绪 → 报结果」。
+构建失败时旧容器仍在跑，服务不中断。
+
+想看清每一步就手动分步：
+
+```bash
+docker compose build     # 先构建，失败就停下，旧容器还在跑
+docker compose down      # 构建成功后再停
+docker compose up -d
+```
+
+⚠️ **不要反过来先 down 再 build**：build 一旦失败，就成了「旧容器已删、新容器没起」，
+服务直接中断。
+
+另外三种：
+
+```bash
+docker compose build --no-cache && docker compose up -d    # 不吃缓存重建
+docker compose down && docker rmi novel-manager && docker compose up -d --build
+                                                           # 推倒重来（data/ 不受影响）
+docker compose config                                      # 看最终生效的配置，排查变量写错
+```
+
+### 容器起不来，按顺序看
+
+1. `docker logs novel-manager --tail 100`
+2. `ModuleNotFoundError: storage` → `/app` 没挂对，或挂载目录里漏了 `storage/`
+3. 找不到 `/novels`、目录空 → `.env` 的 `NOVEL_DIR` 路径写错
+4. 日志几乎空白、容器反复退出 → 确认 compose 的 `init: true` 还在（PID 1 靠它，
+   Dockerfile 里既没有 tini 也没有 ENTRYPOINT，两者配套）
+5. 端口占用 → `ports` 改成 `"5001:5000"`，`docker compose up -d`

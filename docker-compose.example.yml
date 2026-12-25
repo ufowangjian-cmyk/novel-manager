@@ -38,9 +38,12 @@ services:
       - SECRET_KEY=${SECRET_KEY:-}
       # 仅在用户表为空时用于初始化管理员账号
       - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:-}
-    # --max-requests / --max-requests-jitter：每处理约 500±100 个请求平滑回收 worker，
-    # 把长期运行累积的 Python/glibc 内存碎片还给系统（单 worker 重启约百毫秒，低并发无感）。
-    command: gunicorn -w 1 --threads 4 --max-requests 500 --max-requests-jitter 100 -b "[::]:5000" --timeout 120 --worker-class sync novel_manager:app
+    # ⚠️ 不要启用 --max-requests / --max-requests-jitter（2026-11 已从本模板删除）。
+    # 扫描是后台线程，gunicorn 回收 worker 时线程会一起消失：全量扫描跑到一半被
+    # 硬生生打断，且不留任何痕迹（看起来就像程序自己重启了）。触发门槛很低——
+    # 前端每 0.4s 轮询一次扫描进度，500 次请求只需约 3.5 分钟，正好撞上全量扫描耗时。
+    # 内存回收由应用内的定时缓存清理 + 扫描结束的 malloc_trim 负责（常驻约 85MB）。
+    command: gunicorn -w 1 --threads 4 -b "[::]:5000" --timeout 120 --worker-class sync novel_manager:app
     # [::] 双栈绑定：容器内同时监听 IPv6 和 IPv4（bindv6only=0）。
     # 改 0.0.0.0 会导致 Docker 发布的 [::]:5000（IPv6）转发到容器后被拒——
     # 外网 IPv6 客户端连上再遭断，卡顿几秒才回退 IPv4。引号防 sh glob 展开 [::]。

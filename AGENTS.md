@@ -20,7 +20,8 @@
 
 | 你要做的事 | 去读 |
 |---|---|
-| 部署 / 配置 / 备份 / 迁移 / 环境变量 | `README.md`、`DOCKER-NOTES.md` |
+| 部署 / 配置 / 备份 / 迁移 / 环境变量 | `README.md` |
+| 运维命令（进容器、重建、起不来怎么查） | `DEVELOPMENT.md` 末节「附录：运维命令速查」 |
 | 改代码、理解数据与缓存 | `DEVELOPMENT.md`（存储层表结构、缓存失效、阅读页渲染、内置字体、标签提取都在里面） |
 | 写 / 校对书目的元数据 | `DEVELOPMENT.md` →「TXT 元数据书写规范」 |
 | 推送代码 | `推送指南.md`（含内网信息，**被 `.git/info/exclude` 排除，不入库**，只在本机存在） |
@@ -41,6 +42,8 @@
 | `requirements.txt` | 才需要 `docker compose build && docker compose up -d` |
 
 容器名固定 `novel-manager`，端口 5000，`gunicorn -w 1 --threads 4`，绑定 `[::]:5000`。
+**不要加 `--max-requests`**：扫描是后台线程，worker 回收会把扫描线程一起杀掉，
+表现为全量扫描中途消失且不留痕迹（前端 0.4s 轮询进度，几分钟就够撞上阈值）。
 
 ### 2. 不要删 `data/`
 
@@ -102,7 +105,10 @@
   （只有 `file_hash` 变化才会自然失效）。
 - 加列先 `PRAGMA table_info` 查，再 `ALTER`（SQLite 没有 `ADD COLUMN IF NOT EXISTS`）。
 - `chapters` 表通常为空是**正常状态**：章节索引按需构建，别当成 bug。
-- 定时扫描默认 12 小时一次，`scan.lock` 保单实例；**不要并发起全量扫描**，60GB 全扫以小时计。
+- 定时扫描**默认关闭**（`scan_interval_hours = 0`），要开在设置里改；`scheduler.lock` 保单实例，
+  **不要并发起全量扫描**，60GB 全扫以小时计。
+- 启动时会自动扫一次（`auto_scan_on_start` 默认 `true`），所以「重启服务」等于「触发一次扫描」，
+  这不是 bug。
 
 ### ⚠️ `sync_all(books)` 是「全量期望集合」
 
@@ -123,6 +129,10 @@
 - 隐私与版权的东西不进库：`data/`（例外仅 `data/emoji_mapping.json`）、
   `static/fonts/`（商业授权字体）、`static/images/`、`static/emojis/`、`docker-compose.yml`（用 `.example.yml`）、`.env`。
 - 元数据解析规则见 `DEVELOPMENT.md`；改解析器要同步改那份文档。
+- **文档三层各管一段，改动功能后要对齐**：`README.md` 给使用者看（功能列表、配置项表、常见问题）、
+  `DEVELOPMENT.md` 给改代码的人看（数据模型、缓存、渲染、字体）、本文件只放「读了上面两份仍会踩错」
+  的硬约束。改默认值 / 加配置键 / 增删内置字体，都要回头改 README 的配置表与功能列表——
+  这几份文档历史上就是靠「几个版本不更新」慢慢失真的。
 - 作者手写的颜文字、表情符号保持原样，不要补图、不要替换。
 
 ---
