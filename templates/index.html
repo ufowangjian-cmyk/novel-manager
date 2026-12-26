@@ -138,18 +138,18 @@
                         </button>
                         <div class="user-menu-submenu" id="userMenuSortPanel" role="menu" aria-label="排序方式">
                             <div class="user-menu-order-switch" role="group" aria-label="排序方向">
-                                <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort={{ sort_by }}&order=asc"
+                                <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort={{ sort_by }}&order=asc"
                                     onclick="saveSortPref('{{ sort_by }}', 'asc')"
                                     class="user-menu-order-btn {% if sort_order != 'desc' %}active{% endif %}"
                                     role="menuitem" title="正序">{{ icon('arrow-up', 'xs') }}<span>升</span></a>
-                                <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort={{ sort_by }}&order=desc"
+                                <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort={{ sort_by }}&order=desc"
                                     onclick="saveSortPref('{{ sort_by }}', 'desc')"
                                     class="user-menu-order-btn {% if sort_order == 'desc' %}active{% endif %}"
                                     role="menuitem" title="反序">{{ icon('arrow-down', 'xs') }}<span>降</span></a>
                             </div>
                             {% for value, label in [('title', '书名'), ('author', '作者'), ('site', '网站'), ('date', '日期'),
                             ('word_count', '字数')] %}
-                            <a href="?{% for key, item in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ item }}&{% endfor %}sort={{ value }}&order={{ sort_order }}"
+                            <a href="?{% for key, item in link_args.items() %}{{ key }}={{ item }}&{% endfor %}sort={{ value }}&order={{ sort_order }}"
                                 onclick="saveSortPref('{{ value }}', '{{ sort_order }}')"
                                 class="user-menu-subitem {% if sort_by == value %}active{% endif %}" role="menuitem">
                                 <span class="user-menu-subitem-mark">{% if sort_by == value %}{{ icon('check', 'xs')
@@ -580,7 +580,7 @@
             <thead>
                 <tr>
                     <th>
-                        <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=title&order={% if sort_by == 'title' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
+                        <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=title&order={% if sort_by == 'title' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
                             class="sortable-th {% if sort_by == 'title' %}active{% endif %}">
                             书名
                             {% if sort_by == 'title' %}
@@ -590,7 +590,7 @@
                         </a>
                     </th>
                     <th>
-                        <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=author&order={% if sort_by == 'author' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
+                        <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=author&order={% if sort_by == 'author' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
                             class="sortable-th {% if sort_by == 'author' %}active{% endif %}">
                             作者
                             {% if sort_by == 'author' %}
@@ -601,7 +601,7 @@
                     </th>
                     <th>标签</th>
                     <th>
-                        <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=word_count&order={% if sort_by == 'word_count' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
+                        <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=word_count&order={% if sort_by == 'word_count' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
                             class="sortable-th {% if sort_by == 'word_count' %}active{% endif %}">
                             字数
                             {% if sort_by == 'word_count' %}
@@ -612,7 +612,7 @@
                     </th>
                     <th>连载进度</th>
                     <th>
-                        <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=site&order={% if sort_by == 'site' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
+                        <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=site&order={% if sort_by == 'site' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
                             class="sortable-th {% if sort_by == 'site' %}active{% endif %}">
                             发表网站
                             {% if sort_by == 'site' %}
@@ -622,7 +622,7 @@
                         </a>
                     </th>
                     <th>
-                        <a href="?{% for key, value in request.args.items() if key != 'sort' and key != 'order' %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
+                        <a href="?{% for key, value in link_args.items() %}{{ key }}={{ value|urlencode }}&{% endfor %}sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}"
                             class="sortable-th {% if sort_by == 'date' %}active{% endif %}">
                             发表日期
                             {% if sort_by == 'date' %}
@@ -972,7 +972,8 @@ main.js 顶层的 GROUP_META 在脚本加载时就会调用 icon()，
         initPage();
 
         // 全局同步：给分页链接打「主动翻页」标记，只有这种请求才更新服务端记忆。
-        // 刷新旧地址栏里的 ?page=N 只显示那一页、不抢记忆；随后抹掉地址栏的 page。
+        // URL 里的旧 page（返回链接 / 旧书签）已由服务端直接按记忆页渲染，
+        // 前端只抹掉地址栏的 page/_pager，不再重载（避免返回主页时二次整页加载）。
         // 带筛选条件时保留 page，否则筛选结果刷新会掉回第 1 页。
         try {
             document.querySelectorAll('a[href*="?page="]').forEach(function (a) {
@@ -984,16 +985,9 @@ main.js 顶层的 GROUP_META 在脚本加载时就会调用 icon()，
             const cleanUrl = new URL(window.location.href);
             const hasFilter = ['search', 'author', 'tag', 'site']
                 .some(k => (cleanUrl.searchParams.get(k) || '').trim() !== '');
-            const stalePager = !hasFilter && cleanUrl.searchParams.has('page')
-                && !cleanUrl.searchParams.has('_pager');
             cleanUrl.searchParams.delete('_pager');
             if (!hasFilter) cleanUrl.searchParams.delete('page');
-            if (stalePager) {
-                // 旧地址栏页码：直接重载干净 URL，立刻落回服务端记忆页，避免先显示旧页再跳
-                window.location.replace(cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
-            } else {
-                window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
-            }
+            window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
         } catch (e) { /* URL API 不可用时忽略 */ }
 
         // 初始化分页

@@ -6275,7 +6275,20 @@ def index():
     total_pages = max(1, (total + per_page - 1) // per_page)
     # 筛选/搜索视图不参与页码记忆（用户翻的是筛选结果，不能覆盖书架位置）
     has_filter = bool(search_author or search_tag or search_site or search_text)
+    # 无筛选且非「主动翻页」（前端分页链接带 _pager=1）时，URL 里的 page 视为
+    # 旧地址栏残留（返回链接 / 旧书签）：直接按服务端记忆页渲染，一次加载到位，
+    # 不再让前端 stalePager 重载第二次（2026-12-26 修「返回主页自动刷新一次」）。
+    if not has_filter and request.args.get('_pager') != '1':
+        page_arg = None
     page = resolve_home_page(page_arg, has_filter, user_key, total_pages)
+
+    # 排序链接回显的 query：sort/order 由各链接自己拼，_pager 由前端按需补，
+    # 页码只在筛选视图保留——无筛选时页码走服务端记忆，若照搬 URL 里的旧 page，
+    # 排序链接会把旧页码带回去（点排序跳回旧页）。这里统一回显解析后的状态。
+    link_args = {k: v for k, v in request.args.items()
+                 if k not in ('sort', 'order', '_pager', 'page')}
+    if has_filter:
+        link_args['page'] = page
 
     start = (page - 1) * per_page
     end = start + per_page
@@ -6373,6 +6386,7 @@ def index():
         scan_stats=load_scan_stats(),
         filtered_count=total,
         pagination=pagination,
+        link_args=link_args,
         search_author=search_author,
         search_tag=search_tag,
         search_site=search_site,
