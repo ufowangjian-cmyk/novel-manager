@@ -261,8 +261,8 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">正文字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="fontFamilySelect" class="set-select" onchange="setFontFamily(this.value)">{{ font_opts }}</select>
-                        <select id="bodyWeightSelect" class="set-weight js-weight-select" data-scope="body" data-font-id="fontFamilySelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="fontFamilySelect" aria-label="正文字体" class="set-select" onchange="setFontFamily(this.value)">{{ font_opts }}</select>
+                        <select id="bodyWeightSelect" aria-label="正文字重" class="set-weight js-weight-select" data-scope="body" data-font-id="fontFamilySelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -272,10 +272,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">标题字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="titleFontSelect" class="set-select" onchange="setScopeFont('title', this.value)">
+                        <select id="titleFontSelect" aria-label="标题字体" class="set-select" onchange="setScopeFont('title', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="titleWeightSelect" class="set-weight js-weight-select" data-scope="title" data-font-id="titleFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="titleWeightSelect" aria-label="标题字重" class="set-weight js-weight-select" data-scope="title" data-font-id="titleFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -285,10 +285,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">双引号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="doubleQuoteFontSelect" class="set-select" onchange="setScopeFont('double_quote', this.value)">
+                        <select id="doubleQuoteFontSelect" aria-label="双引号字体" class="set-select" onchange="setScopeFont('double_quote', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="double_quoteWeightSelect" class="set-weight js-weight-select" data-scope="double_quote" data-font-id="doubleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="double_quoteWeightSelect" aria-label="双引号字重" class="set-weight js-weight-select" data-scope="double_quote" data-font-id="doubleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -298,10 +298,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">单引号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="singleQuoteFontSelect" class="set-select" onchange="setScopeFont('single_quote', this.value)">
+                        <select id="singleQuoteFontSelect" aria-label="单引号字体" class="set-select" onchange="setScopeFont('single_quote', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="single_quoteWeightSelect" class="set-weight js-weight-select" data-scope="single_quote" data-font-id="singleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="single_quoteWeightSelect" aria-label="单引号字重" class="set-weight js-weight-select" data-scope="single_quote" data-font-id="singleQuoteFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -311,10 +311,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">圆括号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="bracketFontSelect" class="set-select" onchange="setScopeFont('bracket', this.value)">
+                        <select id="bracketFontSelect" aria-label="圆括号字体" class="set-select" onchange="setScopeFont('bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="bracketWeightSelect" class="set-weight js-weight-select" data-scope="bracket" data-font-id="bracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="bracketWeightSelect" aria-label="圆括号字重" class="set-weight js-weight-select" data-scope="bracket" data-font-id="bracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -324,10 +324,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">方头括号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="squareBracketFontSelect" class="set-select" onchange="setScopeFont('square_bracket', this.value)">
+                        <select id="squareBracketFontSelect" aria-label="方头括号字体" class="set-select" onchange="setScopeFont('square_bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="square_bracketWeightSelect" class="set-weight js-weight-select" data-scope="square_bracket" data-font-id="squareBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="square_bracketWeightSelect" aria-label="方头括号字重" class="set-weight js-weight-select" data-scope="square_bracket" data-font-id="squareBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -337,10 +337,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">方括号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="squareBracket1FontSelect" class="set-select" onchange="setScopeFont('square_bracket_1', this.value)">
+                        <select id="squareBracket1FontSelect" aria-label="方括号字体" class="set-select" onchange="setScopeFont('square_bracket_1', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="square_bracket_1WeightSelect" class="set-weight js-weight-select" data-scope="square_bracket_1" data-font-id="squareBracket1FontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="square_bracket_1WeightSelect" aria-label="方括号字重" class="set-weight js-weight-select" data-scope="square_bracket_1" data-font-id="squareBracket1FontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -350,10 +350,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">空心括号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="hollowBracketFontSelect" class="set-select" onchange="setScopeFont('hollow_bracket', this.value)">
+                        <select id="hollowBracketFontSelect" aria-label="空心括号字体" class="set-select" onchange="setScopeFont('hollow_bracket', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="hollow_bracketWeightSelect" class="set-weight js-weight-select" data-scope="hollow_bracket" data-font-id="hollowBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="hollow_bracketWeightSelect" aria-label="空心括号字重" class="set-weight js-weight-select" data-scope="hollow_bracket" data-font-id="hollowBracketFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -363,10 +363,10 @@
                 <div class="set-row set-row--font">
                     <div class="set-lab">书名号字体</div>
                                         <div class="set-font-ctrl">
-                        <select id="bookFontSelect" class="set-select" onchange="setScopeFont('book', this.value)">
+                        <select id="bookFontSelect" aria-label="书名号字体" class="set-select" onchange="setScopeFont('book', this.value)">
                         {{ font_opts }}
                     </select>
-                        <select id="bookWeightSelect" class="set-weight js-weight-select" data-scope="book" data-font-id="bookFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
+                        <select id="bookWeightSelect" aria-label="书名号字重" class="set-weight js-weight-select" data-scope="book" data-font-id="bookFontSelect" data-cur="400" title="字重" onchange="setScopeWeight(this)">
                             <option value="400">常规</option>
                             <option value="700">加粗</option>
                         </select>
@@ -378,7 +378,7 @@
                 <div class="set-row">
                     <div class="set-lab">行高</div>
                     <div class="set-slider">
-                        <input type="range" id="setLineHeight" min="1.2" max="2.6" step="0.1"
+                        <input type="range" id="setLineHeight" aria-label="行高" min="1.2" max="2.6" step="0.1"
                             value="{{ user_prefs.line_height or 1.8 }}" oninput="setLineHeight(this.value)">
                         <span class="set-val" id="setLineHeightVal">{{ user_prefs.line_height or 1.8 }}</span>
                     </div>
@@ -387,7 +387,7 @@
                 <div class="set-row">
                     <div class="set-lab">段间距</div>
                     <div class="set-slider">
-                        <input type="range" id="setParaSpacing" min="0" max="2" step="0.1"
+                        <input type="range" id="setParaSpacing" aria-label="段间距" min="0" max="2" step="0.1"
                             value="{{ user_prefs.paragraph_spacing if user_prefs.paragraph_spacing is not none else 0.8 }}"
                             oninput="setParagraphSpacing(this.value)">
                         <span class="set-val" id="setParaSpacingVal">{{ user_prefs.paragraph_spacing if user_prefs.paragraph_spacing is not none else 0.8 }}</span>
@@ -458,7 +458,7 @@
                 <div class="set-row" id="setJumpRow">
                     <div class="set-lab">跳转行号</div>
                     <div class="line-jump">
-                        <input type="number" id="jumpLine" class="jump-input" placeholder="行号" min="1"
+                        <input type="number" id="jumpLine" aria-label="跳转行号" class="jump-input" placeholder="行号" min="1"
                             max="{{ total_lines }}" value="{{ start_line }}">
                         <button type="button" class="jump-btn" onclick="jumpToLine()">跳转</button>
                     </div>

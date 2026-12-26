@@ -35,7 +35,7 @@
 
         <!-- 标签管理内容 -->
         <div class="config-card">
-            <div class="card-header" onclick="toggleCard(this)">
+            <div class="card-header" role="button" tabindex="0" onclick="toggleCard(this)">
                 <span class="card-icon">{{ icon('key') }}</span>
                 <h2>识别关键词</h2>
                 <span class="expand-icon">{{ icon('chevron-down', 'sm') }}</span>
@@ -55,7 +55,7 @@
         </div>
 
         <div class="config-card">
-            <div class="card-header" onclick="toggleCard(this)">
+            <div class="card-header" role="button" tabindex="0" onclick="toggleCard(this)">
                 <span class="card-icon">{{ icon('link') }}</span>
                 <h2>别名映射</h2>
                 <span class="expand-icon">{{ icon('chevron-down', 'sm') }}</span>
@@ -86,12 +86,12 @@
                 </div>
                 <div class="modal-body">
                     <div class="modal-field">
-                        <label>主标签</label>
+                        <label for="modalMainTag">主标签</label>
                         <input type="text" id="modalMainTag" readonly class="modal-input-readonly">
                         <span class="form-hint">主标签不可修改，如需修改请删除后重新添加</span>
                     </div>
                     <div class="modal-field">
-                        <label>别名列表</label>
+                        <label for="modalAliases">别名列表</label>
                         <textarea id="modalAliases" rows="4" placeholder="多个别名用逗号分隔，例如：牛头人,绿帽,被戴绿帽"
                             maxlength="500"></textarea>
                         <span class="form-hint">{{ icon('lightbulb', 'sm') }} 支持中英文逗号、空格分隔</span>
@@ -106,7 +106,7 @@
         </div>
 
         <div class="config-card">
-            <div class="card-header" onclick="toggleCard(this)">
+            <div class="card-header" role="button" tabindex="0" onclick="toggleCard(this)">
                 <span class="card-icon">{{ icon('bookmark') }}</span>
                 <h2>派生规则</h2>
                 <span class="expand-icon">{{ icon('chevron-down', 'sm') }}</span>

@@ -970,3 +970,13 @@ if ('serviceWorker' in navigator) {
         }, 50);
     };
 })();
+// 折叠卡片标题用 div 实现，补键盘入口：Enter / Space 等价于点击
+(function () {
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var header = e.target.closest && e.target.closest('.card-header[role="button"]');
+        if (!header) return;
+        e.preventDefault();
+        header.click();
+    });
+})();
