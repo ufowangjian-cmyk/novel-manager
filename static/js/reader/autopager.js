@@ -29,8 +29,10 @@
     var exhausted = false;         // 已到全书末尾，停止一切加载
     var statusEl = null;
     var statusTimer = null;
-    // 位置映射：按 DOM 顺序，每段记录 {count, page, chapterIndex, totalChapters, totalPages}
-    // 不用固定 el 引用——convertAllTextEmoji 会重建 .content-line 节点，引用会失效。
+    // 位置映射：按 DOM 顺序，每段记录 {count, page, chapterIndex, totalChapters, totalPages, lines}
+    // lines 直接持有追加时的 .content-line 元素引用：转换链是 in-place 的、不重建节点；
+    // 画廊分组（groupConsecutiveImages）会删掉整行节点，用 isConnected 剔除即可。
+    // count 只作统计（autopagerDebug.loadedPages），不再参与映射。
     var segments = [];
 
     function getAppData() {
@@ -81,11 +83,10 @@
     function postProcess() {
         // 1) 内容转换：标点高亮 / 表情 / 图片链接 / 本地配图标记全靠它。
         //    它跳过已转换的行（含 .highlight-* 等），所以全局重跑是幂等的；
-        //    但它会重建 .content-line 节点，之后必须重建 segments 的引用映射。
+        //    in-place 逐行转换、不重建节点，元素引用保持有效。
         if (typeof convertAllTextEmoji === 'function') {
             try { convertAllTextEmoji(); } catch (e) { console.error('[无缝续读] 内容转换失败:', e); }
         }
-        rebuildLineRefs();
 
         if (typeof styleChapterTitles === 'function') {
             try { styleChapterTitles(); } catch (e) {}
@@ -93,6 +94,9 @@
         if (typeof groupConsecutiveImages === 'function') {
             try { groupConsecutiveImages(document.getElementById('readingContent')); } catch (e) {}
         }
+        // 画廊分组会把整行 .content-line 搬进画廊并删除原节点，
+        // 必须在分组之后剔除失效引用，否则上报会定位到错误的段。
+        pruneLineRefs();
         // 字体：新节点需要重跑才能套上「分元素字体 / 正文字体 / 字号」。
         // 它只设置内联 style、不重建 DOM，安全；且服务端 app-data 为权威。
         if (typeof applySavedFontSettings === 'function') {
@@ -250,17 +254,13 @@
         }
     }
 
-    // 重建 segments → DOM 映射：按当前 .content-line/.empty-line 顺序给每段分配 el 列表
-    function rebuildLineRefs() {
-        // 只按 .content-line 映射——convertAllTextEmoji 只重建这类节点，
-        // empty-line 会在转换中消失（既有行为），不能计入映射否则错位。
-        var lines = document.querySelectorAll('#readingContent .content-line');
-        var idx = 0;
+    // 剔除已脱离 DOM 的行引用（画廊分组会删除整行节点）。
+    // 不再按行数重排映射：转换链 in-place 不重建节点，直接引用天然正确；
+    // 按 count 重排反而会在画廊删行后把后一段的行错配给前一段。
+    function pruneLineRefs() {
         segments.forEach(function (seg) {
-            seg.lines = [];
-            for (var k = 0; k < seg.count && idx < lines.length; k++, idx++) {
-                seg.lines.push(lines[idx]);
-            }
+            if (!seg.lines) return;
+            seg.lines = seg.lines.filter(function (el) { return el.isConnected; });
         });
     }
 
@@ -274,6 +274,8 @@
             if (!seg.lines) continue;
             for (var i = 0; i < seg.lines.length; i++) {
                 var rect = seg.lines[i].getBoundingClientRect();
+                // 隐藏 / 尚未剔除的已移除行：rect 全 0 会误命中判定条件，跳过
+                if (rect.width === 0 && rect.height === 0) continue;
                 if (rect.top <= threshold && rect.bottom >= 0) { best = seg; break; }
             }
         }
@@ -330,6 +332,7 @@
 
                 var content = document.getElementById('readingContent');
                 var addedLines = 0;
+                var segLines = [];
                 // 本次加载是否跨章（advanceTarget 会更新 nextTarget，故先记下）
                 var isChapterJump = !!(nextTarget && nextTarget.type === 'chapter');
 
@@ -337,16 +340,17 @@
                     content.appendChild(node);
                     if (node.classList && node.classList.contains('content-line')) {
                         addedLines++;
+                        segLines.push(node);
                     }
                 });
-                // 记录这一段来自哪一页/哪一章（段内行数用于重建 DOM 引用）
+                // 记录这一段来自哪一页/哪一章，lines 直接持有本段行节点引用
                 segments.push({
                     count: addedLines,
                     page: result.page,
                     chapterIndex: result.chapterIndex,
                     totalChapters: result.totalChapters,
                     totalPages: result.totalPages,
-                    lines: []
+                    lines: segLines
                 });
 
                 advanceTarget(result);
@@ -362,9 +366,9 @@
                 if (indicator && result.indicator) indicator.textContent = result.indicator;
 
                 postProcess();
-                // 提示行/章节分隔装饰在 DOM 重建之后插入，才不会被 convertAllTextEmoji 抹掉；
+                // 提示行/章节分隔装饰在内容转换之后插入，才不会被转换链抹掉；
                 // 位置插在新段第一行之前（应夹在上一章末尾与新章开头之间），
-                // rebuildLineRefs 已按重建后的 DOM 建好映射，取最后一段首行做锚点。
+                // 取最后一段首行做锚点（直接引用，画廊删行后由 pruneLineRefs 剔除）。
                 var lastSeg = segments[segments.length - 1];
                 var anchor = lastSeg && lastSeg.lines && lastSeg.lines[0];
                 function insertBeforeAnchor(el) {
@@ -441,16 +445,18 @@
         var ci = app.chapterIndex === '' ? null : parseInt(app.chapterIndex, 10);
         var tc = parseInt(app.totalChapters, 10) || 0;
         var content = document.getElementById('readingContent');
-        var firstCount = content ? content.querySelectorAll('.content-line').length : 0;
+        var firstLines = content
+            ? Array.prototype.slice.call(content.querySelectorAll('.content-line'))
+            : [];
         segments.push({
-            count: firstCount,
+            count: firstLines.length,
             page: firstPage,
             chapterIndex: ci,
             totalChapters: tc,
             totalPages: parseInt(app.totalPages, 10) || 0,
-            lines: []
+            lines: firstLines
         });
-        rebuildLineRefs();
+        pruneLineRefs();
         reportCurrentPage.lastSig = null;
         nextTarget = readInitialTarget();
         exhausted = !nextTarget;

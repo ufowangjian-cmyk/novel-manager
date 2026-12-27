@@ -8829,13 +8829,32 @@ def api_users_delete():
     return jsonify({'success': True})
 
 #=================== 无缝翻页：上报真实阅读到的页码 ====================
+def get_chapter_list_cached(file_path):
+    """取书的章节索引（带 file_hash 校验的缓存），供进度上报更新续读锚点。
+
+    与阅读页同一套解析口径（load_novel_content + parse_novel_details_from_content）；
+    缓存命中时 O(1)，未命中才解析一次全书，之后同书的上报都走缓存。
+    """
+    current_file_hash = get_file_hash(file_path)
+    cached = chapter_cache.get(file_path)
+    if isinstance(cached, dict) and cached.get('file_hash') == current_file_hash:
+        return cached.get('all_chapters') or []
+    content, all_lines, encoding = load_novel_content(file_path)
+    detail_info = parse_novel_details_from_content(content, all_lines)
+    detail_info['encoding'] = encoding
+    detail_info['file_hash'] = current_file_hash
+    chapter_cache[file_path] = detail_info
+    return detail_info.get('all_chapters') or []
+
+
 @app.route('/api/report_reading_page', methods=['POST'])
 def api_report_reading_page():
     """无缝翻页（AutoPager 式）用：用户真正读到某页时上报页码。
 
     预加载的页用 autoload=1 跳过写入，避免进度虚高；用户滚到哪页，
     前端就把那页的 page 报上来，后端据此更新已有记录的页码与进度比例。
-    只更新 page / progress_ratio / timestamp，不动其它字段。
+    跨章时同步更新续读锚点 line_number / chapter_text（历史卡片的章节名、
+    「继续阅读」的落点都读这两个字段），其余字段不动。
     """
     if not is_authenticated():
         return jsonify({'success': False}), 401
@@ -8867,11 +8886,31 @@ def api_report_reading_page():
     total_pages = _opt_int('total_pages', record.get('total_pages'))
     chapter_index = _opt_int('chapter_index', record.get('chapter_index'))
     total_chapters = _opt_int('total_chapters', record.get('total_chapters'))
+    old_chapter_index = record.get('chapter_index')
     record['page'] = page
     record['total_pages'] = total_pages
     record['chapter_index'] = chapter_index
     record['total_chapters'] = total_chapters
     record['timestamp'] = time.time()
+
+    # 跨章续读：同步更新续读锚点 line_number / chapter_text。
+    # 历史卡片的章节名（chapter_display）和「继续阅读」的落点（/continue 用
+    # line_number + page）都读这两个字段；只改 chapter_index 的话，无缝读到
+    # 第 5 章退出后历史仍显示第 1 章、续读也被打回第 1 章（2026-12-27 修）。
+    if chapter_index is not None and (
+            chapter_index != old_chapter_index
+            or not record.get('chapter_text')
+            or not record.get('line_number')):
+        try:
+            chapters = get_chapter_list_cached(file_path)
+            if 0 <= chapter_index < len(chapters):
+                ch = chapters[chapter_index]
+                record['line_number'] = ch.get('line_number') or record.get('line_number') or 1
+                record['chapter_text'] = ch.get('text') or record.get('chapter_text') or '正文'
+                record['is_virtual'] = (len(chapters) == 1
+                                        and chapters[0].get('text') == '全文阅读')
+        except Exception as e:
+            logger.warning(f"更新续读锚点失败（不影响页码上报）: {e}")
     ratio = compute_progress_ratio(chapter_index, total_chapters, page, total_pages)
     if ratio is not None:
         record['progress_ratio'] = ratio
