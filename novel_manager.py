@@ -98,7 +98,8 @@ MAX_CHAPTER_CACHE = 40
 # 配图文件夹检查缓存（用于 API 请求，非扫描）
 _image_check_cache = OrderedDict()
 
-# 配图文件夹「路径解析」缓存：filename -> 文件夹路径或 None。
+# 配图文件夹「路径解析」缓存：filename -> 文件夹路径（只缓存正结果，None 不缓存，
+# 否则 SMB 后补的配图目录会被旧 None 挡住，封面一直取不到首图）。
 # 与 _image_check_cache 不同，这里缓存的是「书名 → *_images/_配图 目录」的解析结果，
 # 供扫描与媒体检测复用，避免同一文件在一轮扫描内被反复 os.path.isdir（NAS 上是网络 stat）。
 # 每次扫描开始 / 目录变更后清空（见 _scan_core 与 invalidate 处）。
@@ -2506,6 +2507,7 @@ def get_image_folder_for_novel(filename, _use_cache=True):
     3 次 os.path.exists —— 在 NAS 挂载路径上就是 3 次网络 stat。
     这里用一个短命缓存（每次扫描开始时清空，见 _scan_core），
     避免重复往返；缓存键只用 filename，因为 NOVEL_DIR 在进程内不变。
+    只缓存正结果：「没有目录」不缓存，SMB 后补配图下一次访问即生效。
     """
     if not filename:
         return None
@@ -2529,7 +2531,11 @@ def get_image_folder_for_novel(filename, _use_cache=True):
             result = folder
             break
 
-    if _use_cache:
+    if _use_cache and result is not None:
+        # 只缓存「找到了目录」的正结果，None 不缓存：
+        # 配图多是 SMB 事后补丢的，把 None 缓存住会让封面一直解析不到新目录，
+        # 直到下次扫描才恢复（2026-12-27 修：补配图后详情页封面仍是占位图）。
+        # 负结果重查只是 2 次 os.path.isdir，容器内挂载盘上开销可忽略。
         _image_folder_cache[filename] = result
     return result
 
