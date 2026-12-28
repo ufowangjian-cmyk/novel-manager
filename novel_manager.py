@@ -8371,7 +8371,7 @@ IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']
 # VIDEO_EXTENSIONS_ALL 对齐——那边一直含 .m4v，这边漏了会让 [视频:x.m4v] 404
 # （2026-12-28 与本机版同步）
 VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.flv', '.wmv']
-AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.wav', '.flac', '.aac', '.ogg', '.wma', '.opus']
+AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.m4b', '.aac', '.wav', '.flac', '.ogg', '.oga', '.opus', '.wma']
 MIME_TYPES = {
     '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
     '.bmp': 'image/bmp', '.webp': 'image/webp', '.svg': 'image/svg+xml',
@@ -8380,7 +8380,8 @@ MIME_TYPES = {
     '.avi': 'video/x-msvideo', '.mkv': 'video/x-matroska', '.flv': 'video/x-flv',
     '.wmv': 'video/x-ms-wmv',
     '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.flac': 'audio/flac',
-    '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.wma': 'audio/x-ms-wma', '.opus': 'audio/opus',
+    '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.wma': 'audio/x-ms-wma',
+    '.opus': 'audio/opus', '.m4b': 'audio/mp4',
 }
 
 @app.route('/api/check_image_folder', methods=['POST'])
