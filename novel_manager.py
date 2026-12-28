@@ -8367,12 +8367,16 @@ def import_tag_rules():
 
 # ==================== 本地媒体 API ====================
 IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']
-VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.avi', '.mkv', '.flv', '.wmv']
+# 顺序就是 resolve_media_path 逐个拼扩展名试的顺序。.m4v 与扫描用的
+# VIDEO_EXTENSIONS_ALL 对齐——那边一直含 .m4v，这边漏了会让 [视频:x.m4v] 404
+# （2026-12-28 与本机版同步）
+VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.flv', '.wmv']
 AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.wav', '.flac', '.aac', '.ogg', '.wma', '.opus']
 MIME_TYPES = {
     '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
     '.bmp': 'image/bmp', '.webp': 'image/webp', '.svg': 'image/svg+xml',
     '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
+    '.m4v': 'video/x-m4v',
     '.avi': 'video/x-msvideo', '.mkv': 'video/x-matroska', '.flv': 'video/x-flv',
     '.wmv': 'video/x-ms-wmv',
     '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.flac': 'audio/flac',
