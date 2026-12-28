@@ -6867,7 +6867,9 @@ def read_chapter(file_path, line_number):
         current_file_hash = get_file_hash(file_path)
 
         # 已经在读的这条记录对应的 work_id（下面解析到就复用，保证写回同一条）
-        _old_work_id = None
+        # 这里提前解析：版本校验要按记录里的哈希判断，而进程重启 / 今天第一次
+        # 打开这本书时内存缓存是空的，靠 chapter_cache 根本检测不到文件改动。
+        _old_work_id, _old_record = resolve_record_by_path(file_path)
         cache_cleared = False
         if file_path in chapter_cache:
             cached_info = chapter_cache[file_path]
@@ -6885,25 +6887,8 @@ def read_chapter(file_path, line_number):
             if cached_hash != current_file_hash:
                 del tag_parse_cache[file_path]
 
-        if cache_cleared:
-            # 用 work_id 解析旧记录：改文件名也能找回上次读到哪
-            _old_work_id, _old_record = resolve_record_by_path(file_path)
-            if _old_record:
-                old_chapter_text = _old_record.get('chapter_text', '')
-                if old_chapter_text:
-                    found = False
-                    with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-                        for i, line in enumerate(f):
-                            if line.strip() == old_chapter_text.strip():
-                                line_number = i + 1
-                                found = True
-                                print(f"✅ 智能恢复章节: '{old_chapter_text[:30]}...' -> 行{line_number}")
-                                break
-                            if i > 50000:
-                                break
-                    if not found:
-                        print("⚠️ 未找到原章节，从第1行开始")
-                        line_number = 1
+        # 章节恢复挪到 load_novel_content 之后：那时 all_lines 已经在内存里，
+        # 不必为了比对一个章节标题再读一遍盘（原先这里写死 utf-8 读，GBK 书还会比对失败）。
 
         # 没触发缓存清理时，也要先解析出当前文件对应的 work_id（改名后的第一次访问就走这里）
         if _old_work_id is None:
@@ -6911,6 +6896,57 @@ def read_chapter(file_path, line_number):
 
         content, all_lines, encoding = load_novel_content(file_path)
         total_lines = len(all_lines)
+
+        # ===== 阅读记录版本校验（2026-12-28） =====
+        # 记录里存 file_hash（大小+mtime 指纹）。文件被改过（前面插入/删除行）时，
+        # line_number 与 page 都会整体漂移。原先只有「chapter_cache 命中且哈希不同」
+        # 才会用章节名恢复行号——进程重启或今天第一次打开这本书时缓存是空的，
+        # 检测不到改动，旧行号就一直沿用。这里改成按记录哈希判断，不依赖内存缓存：
+        #   记录无 file_hash → 只补写哈希，line_number / page 一概不动（平滑迁移）
+        #   哈希不一致     → 用章节名找回 line_number，page 归 1（旧页码已不可信）
+        # 预加载（autoload）请求不参与：它的页码来自当前会话的连续翻页，校正会打乱。
+        if not is_autoload:
+            _rec_hash = (_old_record or {}).get('file_hash') or ''
+            version_changed = bool(_rec_hash) and _rec_hash != current_file_hash
+            if (cache_cleared or version_changed) and _old_record:
+                old_chapter_text = _old_record.get('chapter_text') or ''
+                restored = None
+                if old_chapter_text:
+                    target = old_chapter_text.strip()
+                    # 第一级：整行精确（记录里的章节名与文件当前标题完全一致）
+                    for i, line in enumerate(all_lines):
+                        if line.strip() == target:
+                            restored = i + 1
+                            break
+                        if i > 50000:
+                            break
+                    # 第二级：互相包含且候选唯一——文件里给标题加了/去了后缀时也能找回；
+                    # 候选多于一条（如「第二章」同时对应（上）（中）（下））就放弃，宁可不动
+                    if restored is None and target:
+                        max_len = len(target) + 20
+                        candidates = []
+                        for i, line in enumerate(all_lines):
+                            s = line.strip()
+                            if s and len(s) <= max_len and (s in target or target in s):
+                                candidates.append(i + 1)
+                                if len(candidates) > 1:
+                                    break
+                            if i > 50000:
+                                break
+                        if len(candidates) == 1:
+                            restored = candidates[0]
+                if restored:
+                    line_number = restored
+                    print(f"✅ 智能恢复章节: '{old_chapter_text[:30]}...' -> 行{line_number}")
+                elif old_chapter_text:
+                    # 找不到就不动行号：宁可停在原位置附近（章节通常还是对的），
+                    # 也不要打回全书第 1 行——页码已经归 1，重新读这一章即可。
+                    print("⚠️ 未匹配到原章节，保留原行号，页码回到章首")
+
+            if version_changed:
+                # 旧页码对应的行已经不可信：从章首重新开始，宁可重读章头几千字，
+                # 也不要跳到一个不确定的位置。校正结果在下面写回记录（含新哈希）。
+                page = 1
 
         if file_path in chapter_cache:
             detail_info = chapter_cache[file_path]
@@ -7135,6 +7171,8 @@ def read_chapter(file_path, line_number):
                 'page': page,
                 'total_pages': total_pages,
                 'is_virtual': is_virtual_chapter,
+                # 这条进度对应的文件版本（大小+mtime）：下次进来据此判断文件是否被改过
+                'file_hash': current_file_hash,
                 'chapter_index': chapter_index if chapter_index >= 0 else None,
                 'total_chapters': total_chapters,
                 'progress_ratio': progress_ratio,
@@ -8879,6 +8917,13 @@ def api_report_reading_page():
     if not work_id or not isinstance(record, dict):
         # 还没有阅读记录（用户直接滚着看了，没经过正常翻页），忽略即可
         return jsonify({'success': True, 'updated': False})
+
+    # 记录里的版本哈希与当前文件不符：说明文件改过、分页已重算，这次上报的
+    # page 属于旧分页，写进去会让错位一直延续。直接忽略，等用户重新进页面时
+    # 由 read_chapter 统一校正（章节名恢复 + 页码归 1）。
+    _rec_hash = record.get('file_hash') or ''
+    if _rec_hash and _rec_hash != get_file_hash(file_path):
+        return jsonify({'success': True, 'updated': False, 'stale': True})
 
     # 跨章续读时，前端上报新页的章节信息；缺省时沿用记录里的旧值
     def _opt_int(key, fallback):
