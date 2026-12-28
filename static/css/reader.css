@@ -1417,14 +1417,15 @@ body.dark-mode .separator[data-type="ellipsis"] {
 .local-image:not(.loaded) {
   min-width: 100px;
   min-height: 50px;
-  /* 2026-12-08 加载占位改用居中加载动图（替换滚动渐变） */
-  background: url('/static/images/cover-loading.webp?v=20261221') center / 48px no-repeat,
+  /* 2026-12-08 加载占位改用居中加载动图（替换滚动渐变）
+     2026-12-28 动图重制为 36 帧 25fps（原 9 帧 6.4fps 卡顿） */
+  background: url('/static/images/cover-loading.webp?v=20261228') center / 48px no-repeat,
       var(--color-bg-secondary);
 }
 
 body.dark-mode .inline-image:not(.loaded),
 body.dark-mode .local-image:not(.loaded) {
-  background: url('/static/images/cover-loading-dark.webp?v=20261221') center / 48px no-repeat,
+  background: url('/static/images/cover-loading-dark.webp?v=20261228') center / 48px no-repeat,
       var(--color-bg-tertiary);
 }
 
@@ -1805,53 +1806,23 @@ body.dark-mode .local-image-missing {
   background: var(--color-btn-hover);
 }
 
-/* 7.3 图片加载失败占位符 */
+/* 7.3 图片加载失败占位符
+   2026-12-28 与载入骨架同款：100×50 小盒 + 居中静态失效图标（CSS 背景，无子元素）。
+   「查看原图」按钮是 viewer.min.js 之前的残留，已连同 fallback-image/link 移除 */
 .image-fallback-placeholder {
   display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 0;
-  width: 100%;
-  gap: 10px;
-}
-
-/* 图片加载失败占位图（外链挂了/超时才会显示）。
-   底色和圆角由 SVG 自己带（半透明灰，深浅主题都协调），
-   这里不再套虚线框，避免「框套框」。尺寸跟正文列宽走，300px 封顶。 */
-.fallback-image {
-  display: block;
-  width: 300px;
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-}
-
-
-.fallback-link {
-  margin-top: 4px;
-  padding: 4px 16px;
-  background: var(--color-btn-active);
-  color: var(--color-btn-text-active);
-  border-radius: 20px;
-  text-decoration: none;
-  font-size: 0.85rem;
-  transition: background 0.2s;
-}
-
-.fallback-link:hover {
-  background: var(--color-btn-hover);
-  color: var(--color-btn-text-active);
-  text-decoration: none;
+  width: 100px;
+  height: 50px;
+  border-radius: 8px;
+  border: 1px solid var(--reader-border-primary);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  background: url('/static/images/image-failed.svg') center / 32px no-repeat,
+      var(--color-bg-secondary);
 }
 
 body.dark-mode .image-fallback-placeholder {
-  background: var(--color-bg-tertiary);
-  border-color: var(--reader-border-primary);
-}
-
-body.dark-mode .image-fallback-placeholder:hover {
-  background: var(--color-bg-quaternary);
+  background: url('/static/images/image-failed.svg') center / 32px no-repeat,
+      var(--color-bg-tertiary);
 }
 
 
@@ -2986,17 +2957,8 @@ body.dark-mode .content-line mark.search-hit,
     max-height: 50vh;
   }
 
-  .image-fallback-placeholder {
-    padding: 20px 16px;
-    min-height: 70px;
-    border-radius: 8px;
-  }
-
-
-  .fallback-link {
-    font-size: 0.75rem;
-    padding: 3px 12px;
-  }
+  /* 2026-12-28 失败占位改 100×50 固定小盒后，原移动端 padding/min-height
+     覆盖和 .fallback-link 缩小规则随之删除（按钮已移除） */
 
   /* 视频 */
   .local-video-figure {
