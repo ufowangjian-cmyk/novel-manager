@@ -306,7 +306,7 @@ docker compose logs -f   # 看启动日志，Ctrl+C 退出查看
 | 目录 | 是否入库 | 说明 |
 |---|---|---|
 | `static/fonts/` | ❌ 不入库 | 9 套字体共 72MB，且是从上游分包/自切出来的**生成物**。字体本身都是 OFL 开源（2026-11-12 起商业字体已全部换掉），排除是为了仓库体积，不是版权。缺了只是排版回退到系统字体，按 `DEVELOPMENT.md` 生成一次即可 |
-| `static/images/` | ⭕ 大部分入库 | 图标（`icon-192/512`、`novel-icon.svg`）、封面占位（`cover-placeholder.svg`、`cover-loading*.webp`）、`title.svg` 都在库。**只有** `header-bg-*.webp` 头图（来源网络、体积大）被 `.gitignore` 排除，新克隆没有首页轮播背景，其余视觉正常 |
+| `static/images/` | ⭕ 大部分入库 | 图标（`icon-192/512`、`novel-icon.svg`）、封面占位（`cover-placeholder.svg`、`cover-loading*.svg` SMIL 加载动画）、`title.svg` 都在库。**只有** `header-bg-*.webp` 头图（来源网络、体积大）被 `.gitignore` 排除，新克隆没有首页轮播背景，其余视觉正常 |
 | `static/emojis/` | ✅ 入库 | 292 个表情图约 20MB，2026-10-23 起随仓库分发，新用户开箱就有表情。想瘦身可以自己删，缺了表情面板不显示但不影响阅读 |
 
 `licenses/` 里是九成宫欧楷等字体的 OFL 协议原文与 NOTICE，随仓库分发。
