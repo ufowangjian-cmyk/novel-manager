@@ -110,3 +110,74 @@
     vertical-align: middle;
 }
 
+/* 扫描进度提示行（点「立即扫描」后原地显示，扫完自动回原阅读位置） */
+.scan-status {
+    margin-top: 14px;
+    min-height: 1.2em;
+    font-size: 0.9em;
+    color: var(--color-text-slate);
+}
+
+body.dark-mode .scan-status {
+    color: var(--dark-text-secondary);
+}
+
+/* 改名候选：旧文件没了，但只剩卷号/进度段不同的新文件在（2026-12-29） */
+.renamed-card {
+    margin: 0 0 22px;
+    padding: 18px 18px 16px;
+    background: var(--color-bg-hover, rgba(114, 139, 71, 0.10));
+    border: 1px solid var(--color-border-primary);
+    border-left: 3px solid var(--color-primary-link);
+    border-radius: 14px;
+    text-align: left;
+}
+
+.renamed-label {
+    font-size: 0.9em;
+    font-weight: 600;
+    color: var(--color-primary-link);
+    margin-bottom: 6px;
+}
+
+.renamed-name {
+    font-size: 1.05em;
+    font-weight: 600;
+    color: var(--color-primary-title);
+    word-break: break-all;
+    margin-bottom: 4px;
+}
+
+.renamed-name .ic {
+    width: 18px;
+    height: 18px;
+    vertical-align: -3px;
+}
+
+.renamed-note {
+    font-size: 0.85em;
+    color: var(--color-text-slate);
+    line-height: 1.7;
+    margin-bottom: 12px;
+}
+
+.renamed-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+body.dark-mode .renamed-card {
+    background: rgba(154, 184, 122, 0.10);
+    border-color: var(--dark-border-primary, rgba(255, 255, 255, 0.12));
+    border-left-color: var(--dark-primary-lighter, #9ab87a);
+}
+
+body.dark-mode .renamed-label,
+body.dark-mode .renamed-name {
+    color: var(--dark-primary-lighter, #9ab87a);
+}
+
+body.dark-mode .renamed-note {
+    color: var(--dark-text-secondary);
+}
