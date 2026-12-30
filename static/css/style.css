@@ -852,6 +852,32 @@ td:nth-child(6) a {
     background: transparent;
     padding: 12px 4px;
     border-bottom: 1px solid var(--color-border-primary);
+    /* 2026-12-30：左侧可选缩略图 + 右侧正文（书名/信息/标签） */
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.novel-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 列表封面缩略图：有真封面才渲染，没封面整块不出现，也不铺底色 */
+.novel-card-thumb {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 58px;
+    border-radius: 3px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.novel-card-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 /* 列表顶部补一条线，让每条记录上下都被细线夹住；与行线同宽同色 */
@@ -888,7 +914,9 @@ td:nth-child(6) a {
 .novel-card-meta {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
+    /* 2026-12-30：有封面时正文少 54px，nowrap 会把行尾的阅读状态/媒体图标顶出屏幕，
+       改成允许折行——只有实在放不下时才换行，放得下仍是紧凑一行 */
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
     margin-bottom: 8px;
@@ -1992,6 +2020,12 @@ body.dark-mode .tags-wrapper a.tag-badge:focus-visible {
 
     .recent-stat-label {
         font-size: 0.66rem;
+    }
+
+    /* 360px 以下的窄屏：列表缩略图瘦一圈，给书名多留两个字 */
+    .novel-card-thumb {
+        width: 38px;
+        height: 50px;
     }
 }
 

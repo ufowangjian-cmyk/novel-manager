@@ -778,72 +778,84 @@
         <div class="mobile-card-list">
             {% for novel in novels %}
             <div class="novel-card">
-                <div class="novel-card-title">
-                    <a
-                        href="{{ url_for('novel_detail', file_path=novel_url_token(novel['file_path'], novel.work_id), page=pagination.page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}">
-                        {{ novel.title }}
-                    </a>
-                    {# 移动端只显示主名：马甲多时会挤占书名的空间。
-                       注意别加 title 属性——main.js 的书名格式化脚本会拿 title 重建文本 #}
-                    <span class="novel-card-author"><a
-                            href="?author={{ novel.author_main|urlencode }}"
-                            class="author-link">{{ novel.author_main }}</a></span>
-                    {# stale/missing 徽章留在标题行（同桌面表格：徽章放在 <a> 外面，
-                       否则会被书名高亮脚本覆盖）；媒体图标和阅读状态已移到 meta 行 #}
-                    {% if novel.stale %}<span class="stale-badge" title="文件已更新">{{ icon('alert-triangle', 'sm')
-                        }}️</span>{% endif %}
-                    {% if novel.missing %}<span class="missing-badge" title="文件已丢失">{{ icon('circle-x', 'sm')
-                        }}</span>{% endif %}
-                </div>
-                <div class="novel-card-meta">
-                    {# 日期/网站未知时整项隐藏（含分隔符），口径与 _random_card.html 一致；
-                       详情页仍显示「未知」，勿同步 #}
-                    {% if novel.publish_date and novel.publish_date != '未知' %}
-                    <span class="novel-card-date"><span
-                            class="novel-card-date-text">{{ novel.publish_date }}</span></span>
-                    <span class="meta-sep" aria-hidden="true">·</span>
-                    {% endif %}
-                    {# 发表网站：纯文本展示（不做成链接，与标签同理防误触）；
-                       大小写美化与桌面表格同款，超长省略由 CSS 处理 #}
-                    {% if novel.site and novel.site != '未知网站' %}
-                    {% set display_site = novel.site %}
-                    {% if novel.site|lower in ['sis001', 'eyny', 's8', 'sexinsex'] %}
-                    {% set display_site = novel.site|upper if novel.site.isupper() else novel.site|capitalize %}
-                    {% endif %}
-                    <span class="novel-card-site">{{ display_site }}</span>
-                    <span class="meta-sep" aria-hidden="true">·</span>
-                    {% endif %}
-                    <span class="novel-card-count">
-                        {% if novel.word_count >= 10000 %}
-                        {{ '{:.1f}'.format(novel.word_count / 10000) }}万字
-                        {% else %}
-                        {{ novel.word_count }}字
+                {# 移动端列表封面（2026-12-30）：与桌面表格用同一份 list_cover_url，
+                   有真封面才渲染，没封面整块不出现、不铺占位图。
+                   缩略图必须在书名 <a> 外面：main.js 会 el.innerHTML 重写那个 <a> 内部。 #}
+                {% if novel.list_cover_url %}
+                <a class="novel-card-thumb" href="{{ url_for('novel_detail', file_path=novel_url_token(novel['file_path'], novel.work_id), page=pagination.page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}"
+                    tabindex="-1" aria-hidden="true">
+                    <img src="{{ novel.list_cover_url }}" alt="" loading="lazy" decoding="async"
+                        referrerpolicy="no-referrer" onerror="this.parentElement.remove()">
+                </a>
+                {% endif %}
+                <div class="novel-card-body">
+                    <div class="novel-card-title">
+                        <a
+                            href="{{ url_for('novel_detail', file_path=novel_url_token(novel['file_path'], novel.work_id), page=pagination.page, search=search_text, author=search_author, tag=search_tag, site=search_site, sort=sort_by, order=sort_order) }}">
+                            {{ novel.title }}
+                        </a>
+                        {# 移动端只显示主名：马甲多时会挤占书名的空间。
+                           注意别加 title 属性——main.js 的书名格式化脚本会拿 title 重建文本 #}
+                        <span class="novel-card-author"><a
+                                href="?author={{ novel.author_main|urlencode }}"
+                                class="author-link">{{ novel.author_main }}</a></span>
+                        {# stale/missing 徽章留在标题行（同桌面表格：徽章放在 <a> 外面，
+                           否则会被书名高亮脚本覆盖）；媒体图标和阅读状态已移到 meta 行 #}
+                        {% if novel.stale %}<span class="stale-badge" title="文件已更新">{{ icon('alert-triangle', 'sm')
+                            }}️</span>{% endif %}
+                        {% if novel.missing %}<span class="missing-badge" title="文件已丢失">{{ icon('circle-x', 'sm')
+                            }}</span>{% endif %}
+                    </div>
+                    <div class="novel-card-meta">
+                        {# 日期/网站未知时整项隐藏（含分隔符），口径与 _random_card.html 一致；
+                           详情页仍显示「未知」，勿同步 #}
+                        {% if novel.publish_date and novel.publish_date != '未知' %}
+                        <span class="novel-card-date"><span
+                                class="novel-card-date-text">{{ novel.publish_date }}</span></span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
                         {% endif %}
-                    </span>
-                    <span class="meta-sep" aria-hidden="true">·</span>
-                    <span class="progress-badge">{{ novel.progress }}</span>
-                    {% if novel.has_images %}<span class="media-badge media-badge--image" title="含配图">{{ icon('image', 'sm') }}</span>{% endif %}
-                    {% if '视频' in (novel.tags or '').split(',') %}<span class="media-badge media-badge--video" title="含视频">{{ icon('film', 'sm') }}</span>{% endif %}
-                    {% if '音频' in (novel.tags or '').split(',') %}<span class="media-badge media-badge--audio" title="含音频">{{ icon('music', 'sm') }}</span>{% endif %}
-                    {% include "_reading_status.html" %}
-                </div>
-                <div class="novel-card-tags">
-                    {% if novel.tags != '无' %}
-                    {% set tags_list = novel.tags.split(',') %}
-                    {# 标签强制一行，超出部分横向滑动（触屏手势），滚动条隐藏 #}
-                    <div class="tags-scroll">
-                        {% for tag in tags_list[:max_tags_display] %}<span class="tag-badge">{{ tag }}</span>{% endfor %}
+                        {# 发表网站：纯文本展示（不做成链接，与标签同理防误触）；
+                           大小写美化与桌面表格同款，超长省略由 CSS 处理 #}
+                        {% if novel.site and novel.site != '未知网站' %}
+                        {% set display_site = novel.site %}
+                        {% if novel.site|lower in ['sis001', 'eyny', 's8', 'sexinsex'] %}
+                        {% set display_site = novel.site|upper if novel.site.isupper() else novel.site|capitalize %}
+                        {% endif %}
+                        <span class="novel-card-site">{{ display_site }}</span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
+                        {% endif %}
+                        <span class="novel-card-count">
+                            {% if novel.word_count >= 10000 %}
+                            {{ '{:.1f}'.format(novel.word_count / 10000) }}万字
+                            {% else %}
+                            {{ novel.word_count }}字
+                            {% endif %}
+                        </span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
+                        <span class="progress-badge">{{ novel.progress }}</span>
+                        {% if novel.has_images %}<span class="media-badge media-badge--image" title="含配图">{{ icon('image', 'sm') }}</span>{% endif %}
+                        {% if '视频' in (novel.tags or '').split(',') %}<span class="media-badge media-badge--video" title="含视频">{{ icon('film', 'sm') }}</span>{% endif %}
+                        {% if '音频' in (novel.tags or '').split(',') %}<span class="media-badge media-badge--audio" title="含音频">{{ icon('music', 'sm') }}</span>{% endif %}
+                        {% include "_reading_status.html" %}
                     </div>
-                    {% if tags_list|length > max_tags_display %}
-                    {# 「+N」是移动端唯一的标签入口：点击弹气泡显示全部标签（气泡内可点筛选）。
-                       用原生 popover：渲染在 top layer，不会被标签行的横向滚动裁掉；
-                       位置用 CSS anchor 定位贴在按钮下方，不支持的浏览器降级为视口居中。 #}
-                    <button type="button" class="tag-badge tag-more" popovertarget="tagpop-{{ loop.index }}">+{{ tags_list|length - max_tags_display }}</button>
-                    <div popover id="tagpop-{{ loop.index }}" class="tags-popover">
-                        {% for tag in tags_list %}<a href="?tag={{ tag|urlencode }}" class="tag-badge">{{ tag }}</a>{% endfor %}
+                    <div class="novel-card-tags">
+                        {% if novel.tags != '无' %}
+                        {% set tags_list = novel.tags.split(',') %}
+                        {# 标签强制一行，超出部分横向滑动（触屏手势），滚动条隐藏 #}
+                        <div class="tags-scroll">
+                            {% for tag in tags_list[:max_tags_display] %}<span class="tag-badge">{{ tag }}</span>{% endfor %}
+                        </div>
+                        {% if tags_list|length > max_tags_display %}
+                        {# 「+N」是移动端唯一的标签入口：点击弹气泡显示全部标签（气泡内可点筛选）。
+                           用原生 popover：渲染在 top layer，不会被标签行的横向滚动裁掉；
+                           位置用 CSS anchor 定位贴在按钮下方，不支持的浏览器降级为视口居中。 #}
+                        <button type="button" class="tag-badge tag-more" popovertarget="tagpop-{{ loop.index }}">+{{ tags_list|length - max_tags_display }}</button>
+                        <div popover id="tagpop-{{ loop.index }}" class="tags-popover">
+                            {% for tag in tags_list %}<a href="?tag={{ tag|urlencode }}" class="tag-badge">{{ tag }}</a>{% endfor %}
+                        </div>
+                        {% endif %}
+                        {% endif %}
                     </div>
-                    {% endif %}
-                    {% endif %}
                 </div>
             </div>
             {% endfor %}
