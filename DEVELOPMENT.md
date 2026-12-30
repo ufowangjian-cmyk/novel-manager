@@ -280,6 +280,34 @@ publish_date/link/intro/preview/has_images/image_folder`）整体存 JSON，不�
 所以这一行放在元数据区（比如「作者：」下一行）即可，**不需要**在 `简介：` 块里——
 `extract_preview_clean()` 会把封面行当元数据丢掉，光靠 preview 是取不到的（2026-11-21 前的实际限制）。
 
+#### 取图链路（`_find_cover_url_raw()`，两版同序）
+
+1. `covers/` 手动封面（`_find_manual_cover()`：精确同名 → 最长公共前缀系列图）
+2. 配图目录里的真封面名图（cover / 封面 / front / poster / folder）
+3. 正文外链（`封面：` / `[img:]`，解析时从头部 200 行抓进 `cover_url`）
+4. 配图目录其余图（`01` 这类编号优先，其余按路径稳定排序）
+5. 都没有 → 空，前端出占位图
+
+**列表缩略图走的是带偏好的另一条路**：`find_cover_url(novel, prefer_static=True)`。
+它在这条链上多两条约束（桌面版没有，见《双版对照与改动指南》）：
+
+- 第 2/4 级只取**静态图**（`_is_animated_image()` 读前 40 字节判 GIF87a/89a 与动画 WebP 的 VP8X ANIM 位）；
+  候选按优先级排序后只看前 12 个，避免机械盘把几百张图全读一遍（实测 0 本因 12 上限漏图）。
+- 整本都是动图时，回退取体积 ≤ `_LIST_ANIM_MAX_BYTES`（1.5MB）的那张，更大的宁可不显示。
+  详情页与每日推荐永远是 `prefer_static=False`，不吃这两条约束，动图照播。
+
+解析结果落盘在 `data/cover_url_cache.json`：键是「书名 + `prefer_static`」，值附带
+`covers/` 目录 mtime 与该本配图目录 mtime，任一变化自动重算。没翻到过的页不预热，
+第一次翻到就现算并写盘。**没有请求上下文时算出来的空结果不写缓存**（`has_request_context()`
+判断）——后台线程里 `url_for` 拼不出 `local_image` 地址，写进去会把真封面永久抹掉（2026-12-30 踩过）。
+
+#### 图片「接口 200 却不显示」先查文件头
+
+`/api/local_image` 输出前读前 12 字节校验 WebP 的 RIFF 长度字段，对不上（常见是全写 0）
+就补正确后另存副本到 `data/webp_fixed/`（按路径 + 大小 + mtime 做键，可随时删光重建），
+书库原文件不动。这类文件 libwebp 系解码器一律拒绝：接口返回 200 + `image/webp`，页面空白；
+用 Pillow 打开会直接报 `could not create decoder object`，是最快的确认手段。
+
 ### 推荐模板
 
 ```text
