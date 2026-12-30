@@ -2608,6 +2608,12 @@ _IMG_URL_RE = re.compile(
 # 列表缩略图只显示 44×58，却要下载整份动图并持续逐帧解码播放，手机上滚动掉帧、费电。
 # 所以列表取封面时优先挑静态图（prefer_static=True），详情页/推荐不受影响。
 # 只读文件头 40 字节，不解析内容：GIF 一律按动图算（判多帧要扫全文件，不值当）。
+# 列表缩略图遇到「只有动图、没有静态图」的书时回退显示动图，但超过这个体积
+# 就不载入：一张 7MB 的动图塞在 44x58 的格子里逐帧解码，收益远小于代价。
+# 1.5MB 覆盖了这类书总量的约 3/4（2026-12-30 按用户要求：先保风格统一）。
+_LIST_ANIM_MAX_BYTES = 1536 * 1024
+
+
 def _is_animated_image(path):
     try:
         with open(path, 'rb') as f:
@@ -2623,14 +2629,16 @@ def _is_animated_image(path):
     return False
 
 
-def _pick_cover_image(folder, max_depth=2, limit=60, name_filter=None, prefer_static=False):
+def _pick_cover_image(folder, max_depth=2, limit=60, name_filter=None, prefer_static=False,
+                      anim_max_bytes=0):
     """在配图目录里挑一张当封面，返回 (所在子目录, 文件名)；没有返回 None。
 
     配图常按章节分子目录（第1章/01.jpg），所以要在浅层递归里找。
     同级按路径/文件名稳定排序，不会出现「每次刷新推荐封面都不一样」的随机感。
     name_filter：None=全部；'real'=只认真封面名图（cover/封面…）；
     'plain'=只看普通图（01 编号 / 其它，排除真封面名）。用于封面优先级分层。
-    prefer_static=True：跳过动图（动画 WebP / GIF），找第一张静态图；没有就返回 None。
+    prefer_static=True：优先静态图；目录里全是动图时，退一步用体积不超过
+    anim_max_bytes 的动图（0 表示不接受动图，直接返回 None）。
     """
     candidates = []
     base_depth = folder.rstrip(os.sep).count(os.sep)
@@ -2671,12 +2679,20 @@ def _pick_cover_image(folder, max_depth=2, limit=60, name_filter=None, prefer_st
     if not prefer_static:
         return min(candidates, key=rank)
 
-    # 列表缩略图：按同一优先级往下找第一张静态图；最多试 12 个候选，
-    # 目录里全是动图就干脆不显示（宁可不放图，也不播动画）
+    # 列表缩略图：按同一优先级往下找第一张静态图；最多试 12 个候选。
+    # 全是动图时退回体积可控的那张（anim_max_bytes），超大动图宁可不显示。
+    fallback = None
     for item in sorted(candidates, key=rank)[:12]:
-        if not _is_animated_image(os.path.join(item[0], item[1])):
+        full = os.path.join(item[0], item[1])
+        if not _is_animated_image(full):
             return item
-    return None
+        if fallback is None and anim_max_bytes:
+            try:
+                if os.path.getsize(full) <= anim_max_bytes:
+                    fallback = item
+            except OSError:
+                pass
+    return fallback
 
 
 def pick_cover_initial(title, fallback='书'):
@@ -3020,15 +3036,23 @@ def _find_cover_url_raw(novel, prefer_static=False):
         manual_path = os.path.join(_novel_covers_dir(), manual)
         if not (prefer_static and _is_animated_image(manual_path)):
             return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
+        # 但往下也没静态图的话，退回这张动图（超过体积上限才真的放弃）
+        try:
+            if os.path.getsize(manual_path) <= _LIST_ANIM_MAX_BYTES:
+                return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
+        except OSError:
+            pass
 
     # 2) 配图目录里的真封面名图（cover/封面…）
     if folder:
-        url = _local_url(_pick_cover_image(folder, name_filter='real', prefer_static=prefer_static))
+        url = _local_url(_pick_cover_image(folder, name_filter='real', prefer_static=prefer_static,
+                                           anim_max_bytes=_LIST_ANIM_MAX_BYTES))
         if url:
             return (url, '')
 
     # 配图目录普通图（第 4 级主图，或第 3 级外链的兜底）
-    plain_url = _local_url(_pick_cover_image(folder, name_filter='plain', prefer_static=prefer_static)) if folder else ''
+    plain_url = _local_url(_pick_cover_image(folder, name_filter='plain', prefer_static=prefer_static,
+                                            anim_max_bytes=_LIST_ANIM_MAX_BYTES)) if folder else ''
 
     # 3) 正文封面外链；外链可能失效，带上配图普通图作兜底
     declared = str(novel.get('cover_url') or '').strip()
