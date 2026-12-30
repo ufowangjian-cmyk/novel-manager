@@ -2616,6 +2616,11 @@ _LIST_ANIM_MAX_BYTES = 1536 * 1024
 
 
 def _is_animated_image(path):
+    # 只有 webp / gif 可能带多帧，其它格式（jpg/png/bmp/avif…）按静态处理，
+    # 连文件都不开。机械盘上一个冷文件的 open 约 11ms，列表一页 100 本时这点差别
+    # 很实在；APNG 这种极端情况不覆盖（实测书库里没有）。
+    if os.path.splitext(path)[1].lower() not in ('.webp', '.gif'):
+        return False
     try:
         with open(path, 'rb') as f:
             head = f.read(40)
@@ -2758,50 +2763,69 @@ def _novel_covers_dir():
     return os.path.join(NOVEL_DIR, 'covers')
 
 # ===== 封面解析缓存（2026-12-30，主页列表缩略图用）=====
-# 主页一页 100 本，如果每本都重新 os.listdir(covers/)（1600+ 张）再扫配图目录，
+# 主页一页 100 本，如果每本都重新 os.listdir(covers/)（1800+ 张）再扫配图目录，
 # NAS 实测 6.1ms/本（其中 5.2ms 是 covers/ 目录扫描，书库在 7.3T 机械盘上），
-# 一页凭空多 0.6 秒，全是白花的目录 IO。这里做两层缓存：
-#   1. covers/ 的「文件名主干 → 实际文件名」索引，按目录 mtime 失效，一次约 6ms；
-#   2. 每本书的解析结果，key 里带上「covers 目录 mtime + 该本配图目录 mtime」，
-#      两个都没变就直接返回。
-# 只缓存「拿到了封面」的结果：缓存空结果会让后来新加的封面永远不显示
-# （2026-12-27 踩过这个坑，修法就是只缓存正结果）。
+# 一页凭空多 0.6 秒，全是白花的目录 IO。这里只保留 covers/ 的
+# 「文件名主干 → 实际文件名」索引，按目录 mtime 失效，一次约 6ms（一页只建一次）。
+# 每本书的解析结果见下面的落盘缓存。
 _COVERS_INDEX = {'mtime': None, 'by_stem': {}}
-_COVER_URL_CACHE = {}
+# 手动封面的「是否动图 + 体积」，按 covers/ 目录 mtime 校验。
+# 列表缩略图要为每本有手动封面的书判一次动图（要 open 读 40 字节，机械盘 ~11ms），
+# 有了这层就只在 covers/ 动过之后才重判，平时零 IO。
+_COVERS_MEDIA = {}
 # ===== 封面 URL 落盘缓存（2026-12-30）=====
 # 列表缩略图要给每本书解析封面，而没有手动封面的书要 walk 它的配图目录——NAS 机械盘上
-# 10~20ms/本，一页 100 本冷算 0.5~2 秒，翻页肉眼可见地变慢。这里把结果按
-# 「covers/ 目录 mtime + 该本配图目录 mtime」校验后落盘，重启也不用重算。
-# 负结果（确认没封面）同样存：两个 mtime 任一变化就重算，所以后来补的封面照样生效
+# 10~20ms/本，一页 100 本冷算 0.5~2 秒，翻页肉眼可见地变慢。这里把结果落盘，重启也不用重算。
+#
+# 【2026-12-30 改细失效粒度】原实现用「整个 covers/ 目录的 mtime」当全局版本号：
+# 目录 mtime 一变（加一张封面、跑一次扫描）就把整份缓存清空，5400 条全废，只能靠
+# 用户翻页一本一本重算，实测掉到 1155 条，翻到没缓存的页要 1.1 秒。改成逐本校验：
+#   fm  该本的配图目录 mtime   —— 加删配图，只废这一本
+#   mn  当前命中的手动封面名   —— covers 里增删导致这本书的归属变了才废（其它书不受影响）
+#   cm  covers/ 目录 mtime     —— 只在「有手动封面 + 列表静态优先」时校验：
+#        手动封面被换成动图或体积变大时要重判，详情页/推荐用不到，不必校验
+# 效果：加一张封面只影响对应那一本，其余 5000+ 条全部干净命中。
+# 负结果（确认没封面）同样存：任一字段变了会重算，所以后来补的封面照样生效
 # （2026-12-27「只缓存正结果」的坑，是因为当时缓存键里没带 mtime）。
 _COVER_DISK_PATH = os.path.join(DATA_DIR, 'cover_url_cache.json')
-_COVER_DISK = {'loaded': False, 'covers_mtime': None, 'items': {}, 'dirty': 0, 'last_save': 0.0}
+_COVER_DISK_VERSION = 2
+_COVER_DISK = {'loaded': False, 'items': {}, 'dirty': 0, 'last_save': 0.0}
 _COVER_DISK_LOCK = threading.Lock()
 
 
 def _cover_disk_load():
-    """懒加载落盘缓存。covers/ 目录 mtime 变了就整份作废（下面 lookup 会判）。"""
+    """懒加载落盘缓存。旧格式（v1，用全局 covers_mtime 当版本号）直接丢弃重建。"""
     if _COVER_DISK['loaded']:
         return
     _COVER_DISK['loaded'] = True
     try:
         with open(_COVER_DISK_PATH, 'r', encoding='utf-8') as f:
             data = json.load(f)
+        if data.get('v') != _COVER_DISK_VERSION:
+            return
         items = data.get('items')
         _COVER_DISK['items'] = items if isinstance(items, dict) else {}
-        _COVER_DISK['covers_mtime'] = data.get('covers_mtime')
     except (OSError, ValueError):
         _COVER_DISK['items'] = {}
-        _COVER_DISK['covers_mtime'] = None
 
 
-def _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime):
-    """命中返回 (url, fallback)，两个都可能为空（＝确认这本书没有封面）；不命中返回 None。"""
-    _cover_disk_load()
-    if _COVER_DISK['covers_mtime'] != covers_mtime:
+def _cover_disk_lookup(filename, prefer_static, folder_mtime, manual_name, covers_mtime):
+    """命中返回 (url, fallback)（两个都可能为空 ＝ 确认这本书没有封面）；不命中返回 None。
+
+    逐项校验，任一项不匹配只影响这一本，不会连坐整份缓存（见上方说明）。
+    """
+    if not filename:
         return None
+    _cover_disk_load()
     item = _COVER_DISK['items'].get(filename)
-    if not item or item.get('fm') != folder_mtime:
+    if not item:
+        return None
+    if item.get('fm') != folder_mtime:
+        return None
+    if (item.get('mn') or '') != (manual_name or ''):
+        return None
+    # 列表缩略图的「动图/超大图跳过」判定依赖封面文件本身，covers/ 没动过就不必重判
+    if prefer_static and manual_name and item.get('cm') != covers_mtime:
         return None
     # 详情页/推荐只写 u/f，列表只写 u2/f2：缺哪个字段就当作没查过，不能当成
     # 「确认无封面」——否则先看过详情页、列表还没翻到的书，缩略图会一直空着。
@@ -2814,15 +2838,16 @@ def _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime):
     return (item['u'], item.get('f', ''))
 
 
-def _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback):
+def _cover_disk_store(filename, prefer_static, folder_mtime, manual_name, covers_mtime, url, fallback):
     """记一条结果；攒够 50 条或距上次写盘超过 15 秒才真正落盘，避免每本书都写文件。"""
+    if not filename:
+        return
     with _COVER_DISK_LOCK:
         _cover_disk_load()
-        if _COVER_DISK['covers_mtime'] != covers_mtime:
-            _COVER_DISK['covers_mtime'] = covers_mtime
-            _COVER_DISK['items'] = {}
         item = _COVER_DISK['items'].setdefault(filename, {})
         item['fm'] = folder_mtime
+        item['mn'] = manual_name or ''
+        item['cm'] = covers_mtime
         if prefer_static:
             item['u2'] = url
             item['f2'] = fallback
@@ -2853,7 +2878,7 @@ def _cover_disk_prune_locked():
 def _cover_disk_save_locked():
     """调用方已持有 _COVER_DISK_LOCK。写临时文件再 os.replace，避免写一半被打断。"""
     _cover_disk_prune_locked()
-    payload = {'covers_mtime': _COVER_DISK['covers_mtime'], 'items': _COVER_DISK['items']}
+    payload = {'v': _COVER_DISK_VERSION, 'saved': time.time(), 'items': _COVER_DISK['items']}
     tmp = _COVER_DISK_PATH + '.tmp'
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
@@ -2988,19 +3013,39 @@ def _find_manual_cover(filename):
             return hit
 
     # 2) 系列共用封面：书名以封面名开头（取最长的那个封面名）
-    bare = _cover_bare_name(stem)
-    best, best_key = '', (-1, 1 << 30)
-    for fstem, f in by_stem.items():
-        if len(fstem) < 3:
-            continue
-        if bare.startswith(fstem) or stem.startswith(fstem):
-            key = (-len(fstem), len(fstem))
-            if key < best_key:
-                best, best_key = f, key
-    return best
+    # 反查而不是正扫：原写法要把 covers/ 里全部 1800+ 个文件名逐个 startswith，
+    # 一页 100 本 = 18 万次比较。改成「枚举书名的前缀去查索引」，从长到短第一个命中
+    # 就是最长封面名，每本十几次字典查。bare 是 stem 去掉尾部注记的结果、必为 stem
+    # 前缀，所以只枚举 stem 的前缀就覆盖了原 `bare.startswith(fstem)` 那一半。
+    for k in range(len(stem), 2, -1):
+        f = by_stem.get(stem[:k])
+        if f:
+            return f
+    return ''
 
 
-def _find_cover_url_raw(novel, prefer_static=False):
+def _manual_cover_media(name):
+    """返回手动封面文件的 (是否动图, 字节数)，按 covers/ 目录 mtime 缓存。
+
+    列表缩略图要判「这张是不是动图、有多大」，判一次要 open 读 40 字节
+    （机械盘冷文件约 11ms）。一页 100 本里有一大半走手动封面，所以结果必须缓存，
+    否则光判动图就能吃掉一秒。covers/ 目录 mtime 变了就重判（同名替换也算）。
+    """
+    covers_mtime = _dir_mtime(_novel_covers_dir())
+    hit = _COVERS_MEDIA.get(name)
+    if hit and hit[0] == covers_mtime:
+        return (hit[1], hit[2])
+    path = os.path.join(_novel_covers_dir(), name)
+    anim = _is_animated_image(path)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    _COVERS_MEDIA[name] = (covers_mtime, anim, size)
+    return (anim, size)
+
+
+def _find_cover_url_raw(novel, prefer_static=False, manual_name=None):
     """给「每日推荐」卡片/详情页/列表缩略图找封面，返回 (主URL, 兜底URL)。
 
     这是无缓存的原逻辑；页面渲染都走下面的 find_cover_url()（带缓存，机制见
@@ -3031,18 +3076,13 @@ def _find_cover_url_raw(novel, prefer_static=False):
             return ''
 
     # 1) 手动封面 covers/（精确同名优先，系列书回退最长公共前缀）——优先级最高
-    manual = _find_manual_cover(filename)
+    manual = manual_name if manual_name is not None else _find_manual_cover(filename)
     if manual:
-        # 列表偏好静态图时，手动封面如果是动图也往下走，别让小缩略图播动画
-        manual_path = os.path.join(_novel_covers_dir(), manual)
-        if not (prefer_static and _is_animated_image(manual_path)):
-            return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
+        # 列表偏好静态图时，手动封面如果是动图也往下走，别让小缩略图播动画；
         # 但往下也没静态图的话，退回这张动图（超过体积上限才真的放弃）
-        try:
-            if os.path.getsize(manual_path) <= _LIST_ANIM_MAX_BYTES:
-                return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
-        except OSError:
-            pass
+        anim, size = _manual_cover_media(manual)
+        if not (prefer_static and anim) or size <= _LIST_ANIM_MAX_BYTES:
+            return ('/api/novel_cover/' + urllib.parse.quote(manual), '')
 
     # 2) 配图目录里的真封面名图（cover/封面…）
     if folder:
@@ -3075,9 +3115,9 @@ def _find_cover_url_raw(novel, prefer_static=False):
 def find_cover_url(novel, prefer_static=False):
     """带缓存的封面解析，主页列表、详情页、每日推荐共用。
 
-    缓存命中条件是「covers/ 目录 mtime + 该本配图目录 mtime 都没变」：加删封面、
-    给某本书新补配图都会让 mtime 变，下一屏自动生效。只缓存拿到封面的结果，
-    缓存空结果会让后来补的封面永远不显示（2026-12-27 的坑）。
+    缓存校验按「这一本自己的事实」逐项做（配图目录 mtime、当前命中的手动封面名、
+    以及列表场景下 covers/ 目录 mtime），不跟整份缓存绑在一起：加一张别人的封面、
+    给别的书补配图，都不会让这本书重算。详见 _COVER_DISK 上方说明。
     """
     if not isinstance(novel, dict):
         return ('', '')
@@ -3085,28 +3125,25 @@ def find_cover_url(novel, prefer_static=False):
     if not filename:
         return _find_cover_url_raw(novel, prefer_static)
     folder = novel.get('image_folder') or get_image_folder_for_novel(filename) or ''
-    covers_mtime = _dir_mtime(_novel_covers_dir())
     folder_mtime = _dir_mtime(folder)
-    # key 带 prefer_static：列表（静态图）与详情页（可播动画）解析结果不同，不能共用一格
-    cache_key = (filename, prefer_static)
-    hit = _COVER_URL_CACHE.get(cache_key)
-    if hit and hit[0] == covers_mtime and hit[1] == folder_mtime:
-        return (hit[2], hit[3])
+    covers_mtime = _dir_mtime(_novel_covers_dir())
+    # 手动封面这一级是纯内存查表（候选名/前缀查字典，见 _find_manual_cover），
+    # 所以每本都现算一次当作校验依据，代价只有十几微秒。
+    manual_name = _find_manual_cover(filename)
 
-    disk = _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime)
+    disk = _cover_disk_lookup(filename, prefer_static, folder_mtime, manual_name, covers_mtime)
     if disk is not None:
-        _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, disk[0], disk[1])
         return disk
 
-    url, fallback = _find_cover_url_raw(novel, prefer_static)
+    url, fallback = _find_cover_url_raw(novel, prefer_static, manual_name)
     # 后台线程 / 脚本里没有请求上下文，url_for 拼不出 local_image 地址，算出来
     # 一定是空——这种「算不出」不能当成「确认无封面」写进缓存，否则会把真的
     # 封面永久抹掉（2026-12-30 踩过：批量脚本跑一遍，一批书封面全变空）。
     if not url and not fallback and not has_request_context():
         return (url, fallback)
-    # 正负结果都进缓存：mtime 没变就是真的没封面，任一个 mtime 变了会自然重算
-    _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, url, fallback)
-    _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback)
+    # 正负结果都进缓存：三个校验项都没变就是真的没封面，任一项变了会自然重算
+    _cover_disk_store(filename, prefer_static, folder_mtime, manual_name, covers_mtime,
+                      url, fallback)
     return (url, fallback)
 
 
