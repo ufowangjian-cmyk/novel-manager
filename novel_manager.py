@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from collections import OrderedDict
 from flask import Flask, render_template, request, redirect, url_for, jsonify, session, send_file, send_from_directory
+from flask import has_request_context
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -2785,9 +2786,15 @@ def _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime):
     item = _COVER_DISK['items'].get(filename)
     if not item or item.get('fm') != folder_mtime:
         return None
+    # 详情页/推荐只写 u/f，列表只写 u2/f2：缺哪个字段就当作没查过，不能当成
+    # 「确认无封面」——否则先看过详情页、列表还没翻到的书，缩略图会一直空着。
     if prefer_static:
-        return (item.get('u2', ''), item.get('f2', ''))
-    return (item.get('u', ''), item.get('f', ''))
+        if 'u2' not in item:
+            return None
+        return (item['u2'], item.get('f2', ''))
+    if 'u' not in item:
+        return None
+    return (item['u'], item.get('f', ''))
 
 
 def _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback):
@@ -3067,6 +3074,11 @@ def find_cover_url(novel, prefer_static=False):
         return disk
 
     url, fallback = _find_cover_url_raw(novel, prefer_static)
+    # 后台线程 / 脚本里没有请求上下文，url_for 拼不出 local_image 地址，算出来
+    # 一定是空——这种「算不出」不能当成「确认无封面」写进缓存，否则会把真的
+    # 封面永久抹掉（2026-12-30 踩过：批量脚本跑一遍，一批书封面全变空）。
+    if not url and not fallback and not has_request_context():
+        return (url, fallback)
     # 正负结果都进缓存：mtime 没变就是真的没封面，任一个 mtime 变了会自然重算
     _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, url, fallback)
     _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback)
