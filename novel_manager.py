@@ -2750,6 +2750,96 @@ def _novel_covers_dir():
 # （2026-12-27 踩过这个坑，修法就是只缓存正结果）。
 _COVERS_INDEX = {'mtime': None, 'by_stem': {}}
 _COVER_URL_CACHE = {}
+# ===== 封面 URL 落盘缓存（2026-12-30）=====
+# 列表缩略图要给每本书解析封面，而没有手动封面的书要 walk 它的配图目录——NAS 机械盘上
+# 10~20ms/本，一页 100 本冷算 0.5~2 秒，翻页肉眼可见地变慢。这里把结果按
+# 「covers/ 目录 mtime + 该本配图目录 mtime」校验后落盘，重启也不用重算。
+# 负结果（确认没封面）同样存：两个 mtime 任一变化就重算，所以后来补的封面照样生效
+# （2026-12-27「只缓存正结果」的坑，是因为当时缓存键里没带 mtime）。
+_COVER_DISK_PATH = os.path.join(DATA_DIR, 'cover_url_cache.json')
+_COVER_DISK = {'loaded': False, 'covers_mtime': None, 'items': {}, 'dirty': 0, 'last_save': 0.0}
+_COVER_DISK_LOCK = threading.Lock()
+
+
+def _cover_disk_load():
+    """懒加载落盘缓存。covers/ 目录 mtime 变了就整份作废（下面 lookup 会判）。"""
+    if _COVER_DISK['loaded']:
+        return
+    _COVER_DISK['loaded'] = True
+    try:
+        with open(_COVER_DISK_PATH, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        items = data.get('items')
+        _COVER_DISK['items'] = items if isinstance(items, dict) else {}
+        _COVER_DISK['covers_mtime'] = data.get('covers_mtime')
+    except (OSError, ValueError):
+        _COVER_DISK['items'] = {}
+        _COVER_DISK['covers_mtime'] = None
+
+
+def _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime):
+    """命中返回 (url, fallback)，两个都可能为空（＝确认这本书没有封面）；不命中返回 None。"""
+    _cover_disk_load()
+    if _COVER_DISK['covers_mtime'] != covers_mtime:
+        return None
+    item = _COVER_DISK['items'].get(filename)
+    if not item or item.get('fm') != folder_mtime:
+        return None
+    if prefer_static:
+        return (item.get('u2', ''), item.get('f2', ''))
+    return (item.get('u', ''), item.get('f', ''))
+
+
+def _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback):
+    """记一条结果；攒够 50 条或距上次写盘超过 15 秒才真正落盘，避免每本书都写文件。"""
+    with _COVER_DISK_LOCK:
+        _cover_disk_load()
+        if _COVER_DISK['covers_mtime'] != covers_mtime:
+            _COVER_DISK['covers_mtime'] = covers_mtime
+            _COVER_DISK['items'] = {}
+        item = _COVER_DISK['items'].setdefault(filename, {})
+        item['fm'] = folder_mtime
+        if prefer_static:
+            item['u2'] = url
+            item['f2'] = fallback
+        else:
+            item['u'] = url
+            item['f'] = fallback
+        _COVER_DISK['dirty'] += 1
+        if _COVER_DISK['dirty'] >= 50 or time.time() - _COVER_DISK['last_save'] > 15:
+            _cover_disk_save_locked()
+
+
+def _cover_disk_prune_locked():
+    """调用方已持有 _COVER_DISK_LOCK。删掉已经不在书库里的旧条目（书改名/删书留下的），
+    只在条目数超过当前书库 1.2 倍时才扫一遍，避免每次写盘都做集合运算。"""
+    try:
+        names = {n.get('filename') for n in novel_data if isinstance(n, dict)}
+    except NameError:
+        return
+    if not names:
+        return
+    items = _COVER_DISK['items']
+    if len(items) <= len(names) * 1.2:
+        return
+    for key in [k for k in items if k not in names]:
+        items.pop(key, None)
+
+
+def _cover_disk_save_locked():
+    """调用方已持有 _COVER_DISK_LOCK。写临时文件再 os.replace，避免写一半被打断。"""
+    _cover_disk_prune_locked()
+    payload = {'covers_mtime': _COVER_DISK['covers_mtime'], 'items': _COVER_DISK['items']}
+    tmp = _COVER_DISK_PATH + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
+        os.replace(tmp, _COVER_DISK_PATH)
+        _COVER_DISK['dirty'] = 0
+        _COVER_DISK['last_save'] = time.time()
+    except OSError:
+        # 写不了就只留内存缓存，不阻断页面
+        pass
 
 
 def _dir_mtime(path):
@@ -2970,9 +3060,16 @@ def find_cover_url(novel, prefer_static=False):
     hit = _COVER_URL_CACHE.get(cache_key)
     if hit and hit[0] == covers_mtime and hit[1] == folder_mtime:
         return (hit[2], hit[3])
+
+    disk = _cover_disk_lookup(filename, prefer_static, covers_mtime, folder_mtime)
+    if disk is not None:
+        _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, disk[0], disk[1])
+        return disk
+
     url, fallback = _find_cover_url_raw(novel, prefer_static)
-    if url:
-        _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, url, fallback)
+    # 正负结果都进缓存：mtime 没变就是真的没封面，任一个 mtime 变了会自然重算
+    _COVER_URL_CACHE[cache_key] = (covers_mtime, folder_mtime, url, fallback)
+    _cover_disk_store(filename, prefer_static, covers_mtime, folder_mtime, url, fallback)
     return (url, fallback)
 
 
