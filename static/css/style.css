@@ -852,22 +852,49 @@ td:nth-child(6) a {
     background: transparent;
     padding: 12px 4px;
     border-bottom: 1px solid var(--color-border-primary);
-    /* 2026-12-30：左侧可选缩略图 + 右侧正文（书名/信息/标签） */
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    /* 2026-12-30：缩略图只占「书名 + 信息」两行，标签行另起一行贯通整条卡片，
+       图片右侧下方不留空白。用 grid 实现，.novel-card-body 只作分组容器。 */
+    display: grid;
+    /* 右列必须用 minmax(0, 1fr)：1fr 的最小宽度是内容最小宽度，长书名/标签行
+       会把整条卡片顶宽、页面横向滚动；minmax(0, 1fr) 才允许子项自己收缩 */
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 10px;
 }
 
-.novel-card-body {
-    flex: 1 1 auto;
+/* 三块都允许收缩到 0，溢出交给各自的省略号 / 横向滚动处理 */
+.novel-card-title,
+.novel-card-meta,
+.novel-card-tags {
     min-width: 0;
 }
 
-/* 列表封面缩略图：有真封面才渲染，没封面整块不出现，也不铺底色 */
+/* 分组容器不生成盒子，里面的书名/信息直接成为 .novel-card 的 grid 子项 */
+.novel-card-body {
+    display: contents;
+}
+
+.novel-card-title {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.novel-card-meta {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+/* 标签行贯通整条卡片：从图片下方开始，不再被缩略图挤到右边 */
+.novel-card-tags {
+    grid-column: 1 / -1;
+    grid-row: 3;
+}
+
+/* 列表封面缩略图：有真封面才渲染，没封面整块不出现，也不铺底色。
+   高度跟着上面两行文字走（grid 默认 stretch），所以图片下方不会留空白 */
 .novel-card-thumb {
-    flex: 0 0 auto;
+    grid-column: 1;
+    grid-row: 1 / span 2;
     width: 44px;
-    height: 58px;
     border-radius: 3px;
     overflow: hidden;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -2025,7 +2052,6 @@ body.dark-mode .tags-wrapper a.tag-badge:focus-visible {
     /* 360px 以下的窄屏：列表缩略图瘦一圈，给书名多留两个字 */
     .novel-card-thumb {
         width: 38px;
-        height: 50px;
     }
 }
 
