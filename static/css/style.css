@@ -890,11 +890,15 @@ td:nth-child(6) a {
 }
 
 /* 列表封面缩略图：有真封面才渲染，没封面整块不出现，也不铺底色。
-   高度跟着上面两行文字走（grid 默认 stretch），所以图片下方不会留空白 */
+   固定 44×58（360 以下只收窄到 38 宽）：所有卡片图片尺寸一致，不随两行文字高度浮动，
+   否则宽相同、高参差看着零乱。align-self:start 让它不参与纵向拉伸，
+   两行文字会被这张图撑到同样的高度，图片下方仍不留空白 */
 .novel-card-thumb {
     grid-column: 1;
     grid-row: 1 / span 2;
     width: 44px;
+    height: 58px;
+    align-self: start;
     border-radius: 3px;
     overflow: hidden;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -2049,7 +2053,8 @@ body.dark-mode .tags-wrapper a.tag-badge:focus-visible {
         font-size: 0.66rem;
     }
 
-    /* 360px 以下的窄屏：列表缩略图瘦一圈，给书名多留两个字 */
+    /* 360px 以下的窄屏：列表缩略图只收窄给书名让位置，高度保持 58——
+       58 正好等于书名+信息两行（含 margin）的总高，改了底下就会多出空白 */
     .novel-card-thumb {
         width: 38px;
     }
