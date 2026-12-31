@@ -675,6 +675,14 @@ docker restart novel-manager
 后者把页码转成 `list_page`）；前端「换一本」会把当前 `location.search` 一起发给接口，
 所以换出来的卡片同样带着状态。
 
+**文末区块与无缝续读**：相似书籍卡片（`.similar-card`）和文末「返回列表」按钮
+（`.back-to-list-wrapper`）渲染在 `#readingContent` 正文容器之外，只有全书末页
+（后端 `at_the_end`：无下一页且无下一章）才输出。`autopager.js` 无缝续读只把正文行
+追加进 `#readingContent`，所以真正读到末页时由 `mountEndBlocks()` 从末页 HTML 把
+这两个区块导入、挂到 `#contentWrapper` 之后（先清旧节点防重复挂载）；手动整页刷新
+走服务端渲染，天然就带。**不要**把文末区块挪进 `#readingContent`，否则续读追加正文
+时会被重复带进页面。
+
 ### 零碎
 
 - `.content-line` 有 `text-indent: 2em`（特异性 0,5,0）→ 往里塞块级组件要显式 `text-indent: 0`
