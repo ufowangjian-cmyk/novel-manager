@@ -6624,6 +6624,8 @@ def index():
         else:
             novel['missing'] = True
 
+        # 移动端卡片只显示年份（桌面表格仍用完整 publish_date）；提取不到就留空
+        novel['publish_year'] = ''
         if novel.get('publish_date') and novel['publish_date'] != '未知':
             publish_date = novel['publish_date']
             match = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', publish_date)
@@ -6631,6 +6633,7 @@ def index():
                 year, month, day = match.groups()
                 month = month.zfill(2)
                 day = day.zfill(2)
+                novel['publish_year'] = year
 
                 if date_format == 'YYYY-MM-DD':
                     novel['publish_date'] = f"{year}-{month}-{day}"
@@ -6638,6 +6641,10 @@ def index():
                     novel['publish_date'] = f"{year}/{month}/{day}"
                 elif date_format == 'YYYY年MM月DD日':
                     novel['publish_date'] = f"{year}年{month}月{day}日"
+            else:
+                only_year = re.search(r'(\d{4})', publish_date)
+                if only_year:
+                    novel['publish_year'] = only_year.group(1)
 
     # 书名栏的「已读完 / 阅读中」标记：只查当前页这 100 本，避免全量遍历
     annotate_reading_status(paginated_data, records)

@@ -989,19 +989,25 @@ td:nth-child(6) a {
     margin: 0;
 }
 
-/* meta 行分隔符：日期/字数/进度都是数字，中点分开才好辨认；
-   颜色继承 meta 行的文字色，靠透明度压淡做辅助节奏 */
+/* meta 行分隔符：全角竖线分开日期/网站/字数/进度；字号收小、行高压紧，
+   颜色继承 meta 行文字色，靠透明度压淡做辅助节奏 */
 .novel-card-meta .meta-sep {
     flex-shrink: 0;
-    opacity: 0.55;
+    opacity: 0.5;
+    font-size: 0.8em;
+    line-height: 1;
 }
 
-/* 媒体图标与阅读状态从标题行移进 meta 行后：清掉它们为标题行设计的
-   左外边距（.media-badge 5px / .reading-status-* 6px），间距统一交给父级 gap；
-   图标与状态按钮自身不参与收缩，窄屏时仍由日期先省略让位 */
-.novel-card-meta .media-badge,
+/* meta 行里的阅读状态按钮/胶囊：清掉为标题行设计的左外边距，间距统一交给父级 gap；
+   自身不参与收缩。媒体标注已挪回标题行（与桌面表格一致），规则见下。 */
 .novel-card-meta .reading-status-btn,
 .novel-card-meta .reading-status-chip {
+    margin-left: 0;
+    flex-shrink: 0;
+}
+
+/* 标题行的媒体标注：不参与收缩，左外边距交给标题行 gap 统一控制 */
+.novel-card-title .media-badge {
     margin-left: 0;
     flex-shrink: 0;
 }
@@ -1058,9 +1064,21 @@ td:nth-child(6) a {
         margin-bottom: 4px;
     }
 
+    /* 书名里的括号副标题（卷号/备注）：移动端不强制换行，跟主标题挤一行；
+       副标题缩小变淡做区分，整行超长交给书名链接的省略号收尾。
+       （最近阅读卡片 .recent-card-title 刻意保留两行，不在此列。） */
+    .novel-card-title > a br {
+        display: none;
+    }
+
+    .novel-card-title .bracket-content {
+        font-size: 0.85em;
+        opacity: 0.7;
+    }
+
     .novel-card-meta {
         font-size: 0.75em;
-        gap: 6px;
+        gap: 4px;
         margin-bottom: 4px;
     }
 
@@ -1097,12 +1115,22 @@ td:nth-child(6) a {
         margin: 0;
     }
 
-    /* +N 改成气泡触发按钮：复用标签胶囊外观，重置 button 的 UA 字体 */
+    /* +N 改成气泡触发按钮：重置 button 的 UA 字体和默认边框/阴影；外观压到比普通标签更轻——
+       小字号、浅绿胶囊底、次级淡色文字，不抢书名和普通标签的视觉 */
     button.tag-more {
         flex-shrink: 0;
         margin: 0;
         font: inherit;
         cursor: pointer;
+        padding: 1px 4px;
+        font-size: 0.6em;
+        border: 0;
+        border-radius: 20px;
+        background: var(--color-badge-tag-more);
+        box-shadow: none;
+        outline: none;
+        color: var(--color-text-dark);
+        opacity: 0.72;
     }
 
     /* 全部标签气泡（原生 popover，top layer 渲染，不受 overflow 裁剪）。
@@ -1113,11 +1141,14 @@ td:nth-child(6) a {
         inset: auto;
         margin: 0;
         padding: 10px 12px;
-        border: 1px solid var(--color-border-primary);
+        /* 液体玻璃：半透明底 + 背景模糊/增艳，边框做一道高光 */
+        border: 1px solid rgba(255, 255, 255, 0.55);
         border-radius: 12px;
-        background: var(--color-bg-white);
+        background: rgba(255, 255, 255, 0.68);
+        backdrop-filter: blur(14px) saturate(1.5);
+        -webkit-backdrop-filter: blur(14px) saturate(1.5);
         color: var(--color-text-dark);
-        box-shadow: 0 8px 24px var(--opacity-black-10);
+        box-shadow: 0 8px 24px var(--opacity-black-10), inset 0 1px 0 rgba(255, 255, 255, 0.5);
         max-width: min(340px, calc(100vw - 32px));
         /* 标签特别多时气泡内部滚动，不撑破视口；
            内部滚动不触发 window scroll，不会被上面的「滑动即关」误杀 */
@@ -1132,22 +1163,35 @@ td:nth-child(6) a {
     }
 
     body.dark-mode .tags-popover {
-        background: var(--dark-bg-secondary);
-        border-color: var(--dark-border-primary);
+        background: rgba(30, 42, 30, 0.62);
+        border-color: rgba(255, 255, 255, 0.12);
     }
 
-    /* 移动端卡片里的标签：原来是绿色实底白字，一屏小标签比书名还抢眼。
-       改成「透明底 + 浅色细边 + 中性绿文字」，把视觉重量让给标题。
-       每日推荐的 .random-tags 同步复用这套配色。 */
-    .novel-card-tags .tag-badge,
+    /* 主页小说卡片可见标签：去掉胶囊背景/边框/圆角/内边距，纯文本「#标签」，
+       与详情页标签同款；+N 按钮和气泡内标签不在此列。 */
+    .novel-card-tags .tags-scroll .tag-badge {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        opacity: 1;
+        color: var(--color-primary-dark);
+    }
+
+    body.dark-mode .novel-card-tags .tags-scroll .tag-badge {
+        color: #9aa88f;
+    }
+
+    /* 每日推荐卡片的标签保留胶囊外观：透明底 + 浅色细边 + 中性绿文字 */
     .random-tags .tag-badge {
         background: transparent;
         color: var(--color-primary-dark);
         border: 1px solid var(--color-border-primary);
         opacity: 0.72;
+        padding: 2px 7px;
+        font-size: 0.7em;
     }
 
-    body.dark-mode .novel-card-tags .tag-badge,
     body.dark-mode .random-tags .tag-badge {
         background: transparent;
         color: #9aa88f;
@@ -1179,8 +1223,8 @@ td:nth-child(6) a {
     }
 
     .tag-badge {
-        padding: 2px 7px;
-        font-size: 0.7em;
+        padding: 1px 4px;
+        font-size: 0.65em;
     }
 }
 
@@ -5557,11 +5601,14 @@ th {
     inset: auto;
     margin: 0;
     padding: 10px 12px;
-    border: 1px solid var(--color-border-primary);
+    /* 液体玻璃：半透明底 + 背景模糊/增艳，边框做一道高光 */
+    border: 1px solid rgba(255, 255, 255, 0.55);
     border-radius: 12px;
-    background: var(--color-bg-white);
+    background: rgba(255, 255, 255, 0.68);
+    backdrop-filter: blur(14px) saturate(1.5);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
     color: var(--color-text-dark);
-    box-shadow: 0 8px 24px var(--opacity-black-10);
+    box-shadow: 0 8px 24px var(--opacity-black-10), inset 0 1px 0 rgba(255, 255, 255, 0.5);
     max-width: min(340px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     overflow-y: auto;
@@ -5574,8 +5621,8 @@ th {
 }
 
 body.dark-mode .tags-popover {
-    background: var(--dark-bg-secondary);
-    border-color: var(--dark-border-primary);
+    background: rgba(30, 42, 30, 0.62);
+    border-color: rgba(255, 255, 255, 0.12);
 }
 
 .alias-pop-trigger {
