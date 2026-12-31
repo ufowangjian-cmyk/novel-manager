@@ -1,6 +1,6 @@
 <!--
-  Lucide icon sprite - generated from static/icons/*.svg, do not edit by hand.
-  Rebuild: python _sprite_build.py
+  Lucide icon sprite - generated from tools/icons/*.svg, do not edit by hand.
+  Rebuild: python tools/icons/_sprite_build.py
   Source: https://lucide.dev  (ISC License)
   Usage: <svg class="ic" aria-hidden="true"><use href="/static/icons.svg#ic-search"></use></svg>
 -->

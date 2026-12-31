@@ -6,7 +6,7 @@
 // 用法：icon('search')            -> <svg class="ic" ...><use href="/static/icons.svg?v=20261130#ic-search"></use></svg>
 //      icon('trash-2', 'lg')     -> 20px
 //      icon('x', 'sm', 'ic--danger')
-// 注意：图标清单见 /static/icons.svg（由 _sprite_build.py 生成）
+// 注意：图标清单见 /static/icons.svg（由 tools/icons/_sprite_build.py 生成，源文件在 tools/icons/）
 // ============================================
 // 内联图（.inline-image）加载完成 / 失败兜底
 // ============================================

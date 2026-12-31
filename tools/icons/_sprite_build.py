@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""重建 static/icons.svg（合并 static/icons/*.svg）。
-用法: python _sprite_build.py
+"""重建 static/icons.svg（合并本目录下的 *.svg）。
+用法（在项目根目录执行）: python tools/icons/_sprite_build.py
 """
 import io, os, re, sys, glob
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(ROOT, 'static', 'icons')
+SRC = os.path.dirname(os.path.abspath(__file__))          # tools/icons
+ROOT = os.path.dirname(os.path.dirname(SRC))              # 项目根
 OUT = os.path.join(ROOT, 'static', 'icons.svg')
 
 files = sorted(glob.glob(os.path.join(SRC, '*.svg')))
@@ -26,13 +26,15 @@ for path in files:
     names.append(name)
 
 header = '''<!--
-  Lucide icon sprite - generated from static/icons/*.svg, do not edit by hand.
-  Rebuild: python _sprite_build.py
+  Lucide icon sprite - generated from tools/icons/*.svg, do not edit by hand.
+  Rebuild: python tools/icons/_sprite_build.py
   Source: https://lucide.dev  (ISC License)
   Usage: <svg class="ic" aria-hidden="true"><use href="/static/icons.svg#ic-search"></use></svg>
 -->
 '''
-open(OUT, 'w', encoding='utf-8').write(
+# newline='\n'：显式写 LF。Windows 上默认会把 '\n' 转成 CRLF，
+# 生成的 sprite 就会和仓库里（Linux 生成）的版本整文件不一致。
+open(OUT, 'w', encoding='utf-8', newline='\n').write(
     header + '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">\n'
     + '\n'.join(symbols) + '\n</svg>\n')
 

@@ -601,7 +601,7 @@ def normalize_user_info(info, fallback_id):
 
 # ==================== 用户头像（Lucide 线稿 + 配色） ====================
 # 不占图片资源：白底圆 + 彩色描边 + 一个 Lucide 线稿图标。
-# 用项目已有的图标库（static/icons/*.svg → static/icons.svg，由 _sprite_build.py 打包），
+# 用项目已有的图标库（tools/icons/*.svg → static/icons.svg，由 tools/icons/_sprite_build.py 打包），
 # 所以头像和全站图标的描边粗细、圆角风格完全一致。
 # 每个用户存一个 seed，图标与描边色都由 seed 确定性推出 —— 稳定、可复现。
 AVATAR_ICONS = (

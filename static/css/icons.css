@@ -2,7 +2,7 @@
    🎨 图标系统（Lucide sprite）
    ------------------------------------------------------------
    来源: https://lucide.dev  (ISC License)
-   Sprite: /static/icons.svg  （由 static/icons/*.svg 合并生成）
+   Sprite: /static/icons.svg  （由 tools/icons/*.svg 合并生成）
 
    用法:
      <svg class="ic"><use href="/static/icons.svg#ic-search"></use></svg>
