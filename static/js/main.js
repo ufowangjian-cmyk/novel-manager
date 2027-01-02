@@ -697,11 +697,17 @@ function getTitleHighlightWords() {
 // 统一维护在这里，避免以后新增一种书名容器时又漏掉一处。
 const TITLE_SELECTORS = ['.novel-title', '.novel-card-title a', '.recent-card-title'];
 
-// 书名通用格式化：主标题与括号副标题分行，敏感/版本词淡化高亮。
+// 书名通用格式化：拆出主标题与副标题两段，敏感/版本词淡化高亮。
+// 副标题有两个来源：括号副标题（（…）/【…】，沿用原规则）、下划线副标题（主名_副名）。
+// 主名、副名各自包一层 span：桌面端（.novel-title / .recent-card-title）span 默认
+// inline、<br> 原样保留，排版不变；移动端卡片用 .novel-card-title 的 flex 规则
+// 让副名优先占位、主名先省略（见 style.css）。
 // 纯字符串进、纯字符串出（不碰 DOM），方便直接用于客户端模板。
 function formatNovelTitleText(text) {
     var originalText = String(text == null ? '' : text);
-    var result = originalText;
+    var mainTitle = originalText;
+    var bracketContent = '';
+    var bracketAtStart = false;
 
     if (/[（【]/.test(originalText)) {
         var firstBracketIndex = -1;
@@ -713,12 +719,39 @@ function formatNovelTitleText(text) {
         }
 
         if (firstBracketIndex > 0) {
-            var mainTitle = originalText.substring(0, firstBracketIndex);
-            var bracketContent = originalText.substring(firstBracketIndex);
-            result = mainTitle + '<br><span class="bracket-content">' + bracketContent + '</span>';
+            mainTitle = originalText.substring(0, firstBracketIndex);
+            bracketContent = originalText.substring(firstBracketIndex);
         } else if (firstBracketIndex === 0) {
-            result = '<span class="bracket-content">' + originalText + '</span>';
+            bracketAtStart = true;
         }
+    }
+
+    // 下划线副标题：主名_副名。带 _ 的书名都是这个结构（同人/番外/续写/外传…），
+    // 副名才是区分「同一主名不同版本」的关键信息，所以单独成段。
+    var underscoreSub = '';
+    if (!bracketAtStart) {
+        var underscoreIndex = mainTitle.indexOf('_');
+        if (underscoreIndex > 0 && underscoreIndex < mainTitle.length - 1) {
+            underscoreSub = mainTitle.substring(underscoreIndex + 1);
+            mainTitle = mainTitle.substring(0, underscoreIndex);
+        }
+    }
+
+    var result;
+    if (bracketAtStart) {
+        result = '<span class="title-main"><span class="bracket-content">' + originalText + '</span></span>';
+    } else if (!underscoreSub && !bracketContent) {
+        result = '<span class="title-main">' + originalText + '</span>';
+    } else if (underscoreSub && bracketContent) {
+        result = '<span class="title-main">' + mainTitle + '</span>'
+            + '<span class="title-sub">_' + underscoreSub
+            + '<br><span class="bracket-content">' + bracketContent + '</span></span>';
+    } else if (underscoreSub) {
+        result = '<span class="title-main">' + mainTitle + '</span>'
+            + '<span class="title-sub">_' + underscoreSub + '</span>';
+    } else {
+        result = '<span class="title-main">' + mainTitle + '</span>'
+            + '<br><span class="bracket-content title-sub">' + bracketContent + '</span>';
     }
 
     var specialWords = getTitleHighlightWords();

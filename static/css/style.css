@@ -934,12 +934,43 @@ td:nth-child(6) a {
     text-decoration: none;
 }
 
-/* 书名链接可收缩省略；作者胶囊由自己的 max-width 封顶，不跟着一起被压缩 */
+/* 书名链接内部拆成「主名 + 副名」两段（由 main.js 的 formatNovelTitleText 生成）。
+   主名可收缩省略；副名独立成段、不跟着主名的省略号被截掉，宽度封顶 10 个字，
+   超出时副名自己省略。这样「主名_同人：xxx」「主名（番外）」这类书名的关键后缀
+   在手机上能完整露出来，普通无副名的长书名行为不变。 */
 .novel-card-title > a {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.novel-card-title .title-main {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.novel-card-title .title-sub {
+    flex: 0 0 auto;
+    min-width: 0;
+    /* 副名封顶 10 个字宽（em 按副名自身字号算）：保证主名至少留出另一半空间；
+       不用百分比 —— 书名链接 a 是收缩适应宽度，百分比 max-width 会变成
+       「a 最终宽度的 50%」，整行放得下时也会把副名误截（实测 360px 下
+       「准夫妻性事_同人：家中有贼」会被截成「同人：家…」）。 */
+    max-width: 10em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* 与括号副标题（.bracket-content）同一套视觉：缩小、变淡、斜体、橄榄色 */
+    color: var(--color-text-olive);
+    font-size: 0.85em;
+    font-weight: normal;
+    font-style: italic;
+    opacity: 0.7;
 }
 
 .novel-card-meta {
@@ -1064,8 +1095,8 @@ td:nth-child(6) a {
         margin-bottom: 4px;
     }
 
-    /* 书名里的括号副标题（卷号/备注）：移动端不强制换行，跟主标题挤一行；
-       副标题缩小变淡做区分，整行超长交给书名链接的省略号收尾。
+    /* 书名里的副标题（括号副名 / 下划线副名）：移动端不强制换行，跟主名挤一行。
+       副名独立占位（.title-sub 见上方规则），主名在剩余空间里省略。
        （最近阅读卡片 .recent-card-title 刻意保留两行，不在此列。） */
     .novel-card-title > a br {
         display: none;
@@ -1074,6 +1105,12 @@ td:nth-child(6) a {
     .novel-card-title .bracket-content {
         font-size: 0.85em;
         opacity: 0.7;
+    }
+
+    /* 下划线副名里再嵌括号副名时，括号部分不再二次缩小变淡 */
+    .novel-card-title .title-sub .bracket-content {
+        font-size: 1em;
+        opacity: 1;
     }
 
     .novel-card-meta {
@@ -3687,6 +3724,11 @@ body.dark-mode .novel-card-author .author-link {
 body.dark-mode .novel-card-title a {
     color: var(--dark-text-primary);
     font-weight: 500;
+}
+
+/* 深色主题下副名（下划线副名不一定带 .bracket-content 类）用与括号副名相同的浅灰 */
+body.dark-mode .novel-card-title .title-sub {
+    color: var(--color-text-ash);
 }
 
 body.dark-mode .novel-card-meta {
