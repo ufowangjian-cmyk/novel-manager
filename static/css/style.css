@@ -917,12 +917,13 @@ td:nth-child(6) a {
 }
 
 /* 标题行：书名 + 作者同一行；书名可收缩省略，作者胶囊固定不缩。
-   标题、作者、徽章整体都放这一行，视觉上把两行信息压成一行。 */
+   标题、作者、徽章整体都放这一行，视觉上把两行信息压成一行。
+   允许换行只为下划线副名独占第二行（见下），其余情况整行放得下不会换。 */
 .novel-card-title {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
     min-width: 0;
     font-size: 1.1em;
     font-weight: 600;
@@ -935,12 +936,9 @@ td:nth-child(6) a {
 }
 
 /* 书名链接内部由 main.js 拆成「主名 + 下划线副名」两段（主名_副名），只在下划线
-   副名（同人/番外/续写…）时存在。
-   一行并排放得下就并排；放不下时副名整体换到第二行（flex-wrap），不把两段互相挤成
-   残句 —— 真机 360px 实测：标题字号 19px，作者胶囊最宽可占 38%，封面再占 54px，
-   留给书名的只有 ~170px，主名（12 字）和副名（7 字）单行最多各露三四个字。
-   放第二行的副名封顶 10em（按副名自身字号），再长自己省略。
-   没有下划线副名（含括号副名、普通长书名）时只有 .title-main 一段，行为同原来。 */
+   副名（同人/番外/续写…）时存在。真机 360px 实测：标题字号 19px，作者胶囊最宽可占
+   38%，封面占 54px，第一行留给书名的只有 ~170px，主名和副名单行并排会各剩三四个字。
+   所以：主名留在第一行（与徽章、作者胶囊同排），副名整段换到第二行、横跨整行。 */
 .novel-card-title > a {
     min-width: 0;
     overflow: hidden;
@@ -948,29 +946,29 @@ td:nth-child(6) a {
     white-space: nowrap;
 }
 
-/* 等脚本格式化出主名段后再切 flex；JS 没跑时仍是原来的单行省略兜底 */
+/* 脚本格式化出主名段后，a 不生成盒子（display:contents）：主名、副名直接成为标题行
+   的 flex 子项，副名才能用满整行宽度、跑到作者胶囊下方（之前副名留在 a 里，
+   第二行只能用到胶囊左侧那 ~141px，明明右边空着还是被省略）。
+   JS 没跑时 a 仍是普通块，走上面的单行省略兜底。 */
 .novel-card-title > a:has(> .title-main) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 4px;
+    display: contents;
 }
 
+/* 主名：第一行占满除胶囊/徽章外的剩余宽度，basis 用 0 参与换行计算 */
 .novel-card-title .title-main {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+/* 下划线副名：order 排到作者胶囊（order:1）之后，flex-basis 100% 独占第二行、用满整行；
+   只有副名本身比整行还宽才省略。不设 max-width/字数封顶。 */
 .novel-card-title .title-sub {
-    flex: 0 1 auto;
+    order: 2;
+    flex: 1 1 100%;
     min-width: 0;
-    /* 副名封顶 10 个字宽（em 按副名自身字号算）。不用百分比 —— 书名链接 a 是
-       收缩适应宽度，百分比 max-width 会变成「a 最终宽度的 50%」，整行放得下时
-       也会把副名误截（实测 360px 下「准夫妻性事_同人：家中有贼」会被截成「同人：家…」）。 */
-    max-width: 10em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
