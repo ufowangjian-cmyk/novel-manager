@@ -939,11 +939,17 @@ td:nth-child(6) a {
    超出时副名自己省略。这样「主名_同人：xxx」「主名（番外）」这类书名的关键后缀
    在手机上能完整露出来，普通无副名的长书名行为不变。 */
 .novel-card-title > a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 等脚本格式化出主名/副名两段后再切 flex；JS 没跑时仍是原来的单行省略兜底 */
+.novel-card-title > a:has(> .title-main) {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-width: 0;
-    white-space: nowrap;
 }
 
 .novel-card-title .title-main {
