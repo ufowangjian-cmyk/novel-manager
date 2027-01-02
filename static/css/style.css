@@ -934,10 +934,13 @@ td:nth-child(6) a {
     text-decoration: none;
 }
 
-/* 书名链接内部拆成「主名 + 副名」两段（由 main.js 的 formatNovelTitleText 生成）。
-   主名可收缩省略；副名独立成段、不跟着主名的省略号被截掉，宽度封顶 10 个字，
-   超出时副名自己省略。这样「主名_同人：xxx」「主名（番外）」这类书名的关键后缀
-   在手机上能完整露出来，普通无副名的长书名行为不变。 */
+/* 书名链接内部由 main.js 拆成「主名 + 下划线副名」两段（主名_副名），只在下划线
+   副名（同人/番外/续写…）时存在。
+   一行并排放得下就并排；放不下时副名整体换到第二行（flex-wrap），不把两段互相挤成
+   残句 —— 真机 360px 实测：标题字号 19px，作者胶囊最宽可占 38%，封面再占 54px，
+   留给书名的只有 ~170px，主名（12 字）和副名（7 字）单行最多各露三四个字。
+   放第二行的副名封顶 10em（按副名自身字号），再长自己省略。
+   没有下划线副名（含括号副名、普通长书名）时只有 .title-main 一段，行为同原来。 */
 .novel-card-title > a {
     min-width: 0;
     overflow: hidden;
@@ -945,11 +948,12 @@ td:nth-child(6) a {
     white-space: nowrap;
 }
 
-/* 等脚本格式化出主名/副名两段后再切 flex；JS 没跑时仍是原来的单行省略兜底 */
+/* 等脚本格式化出主名段后再切 flex；JS 没跑时仍是原来的单行省略兜底 */
 .novel-card-title > a:has(> .title-main) {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 0 4px;
 }
 
 .novel-card-title .title-main {
@@ -961,12 +965,11 @@ td:nth-child(6) a {
 }
 
 .novel-card-title .title-sub {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     min-width: 0;
-    /* 副名封顶 10 个字宽（em 按副名自身字号算）：保证主名至少留出另一半空间；
-       不用百分比 —— 书名链接 a 是收缩适应宽度，百分比 max-width 会变成
-       「a 最终宽度的 50%」，整行放得下时也会把副名误截（实测 360px 下
-       「准夫妻性事_同人：家中有贼」会被截成「同人：家…」）。 */
+    /* 副名封顶 10 个字宽（em 按副名自身字号算）。不用百分比 —— 书名链接 a 是
+       收缩适应宽度，百分比 max-width 会变成「a 最终宽度的 50%」，整行放得下时
+       也会把副名误截（实测 360px 下「准夫妻性事_同人：家中有贼」会被截成「同人：家…」）。 */
     max-width: 10em;
     overflow: hidden;
     text-overflow: ellipsis;
