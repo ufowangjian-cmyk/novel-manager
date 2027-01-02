@@ -980,6 +980,22 @@ td:nth-child(6) a {
     opacity: 0.7;
 }
 
+/* 短标题（如「妻孝_同人续」）：main.js 实测主名 + 副名 + 胶囊/徽章一排放得下时
+   给标题行加 .title-single —— 副名回到主名后面同一行（DOM 顺序、排在徽章前、
+   胶囊前），标题行不换行、主名按自然宽度不拉伸。 */
+.novel-card-title.title-single {
+    flex-wrap: nowrap;
+}
+
+.novel-card-title.title-single .title-main {
+    flex: 0 1 auto;
+}
+
+.novel-card-title.title-single .title-sub {
+    order: 0;
+    flex: 0 1 auto;
+}
+
 .novel-card-meta {
     display: flex;
     align-items: center;

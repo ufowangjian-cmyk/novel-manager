@@ -816,6 +816,56 @@ function formatNovelTitlesAndHighlight() {
         }
     });
 
+    measureMobileCardTitles();
+}
+
+// 移动端卡片标题：短的下划线副名并排（一行），长的才整段换到第二行。
+// 纯 CSS 做不到这个切换：flex 换行顺序由固定 order 决定，「并排」时副名要在
+// 作者胶囊之前、「换行」时副名要在胶囊之后，两种位置互相矛盾，所以实测宽度后给
+// 标题行加/去 .title-single（样式见 style.css）。
+function measureMobileCardTitles() {
+    document.querySelectorAll('.novel-card-title').forEach(function (row) {
+        var main = row.querySelector('.title-main');
+        var sub = row.querySelector('.title-sub');
+        if (!main || !sub) {
+            row.classList.remove('title-single');
+            return;
+        }
+        var rowW = row.clientWidth;
+        if (!rowW) {
+            // 隐藏状态（桌面宽屏下 .mobile-card-list 不显示）量不了，切回窄屏会再量
+            row.classList.remove('title-single');
+            return;
+        }
+        // Range 量的是文本自然宽度，不受当前省略/换行影响
+        var range = document.createRange();
+        range.selectNodeContents(main);
+        var mainW = range.getBoundingClientRect().width;
+        range.selectNodeContents(sub);
+        var subW = range.getBoundingClientRect().width;
+        // 其余同排元素：作者胶囊、徽章（书名链接 a 是 display:contents，宽度为 0 不计）
+        var othersW = 0;
+        var othersCount = 0;
+        Array.prototype.forEach.call(row.children, function (child) {
+            var w = child.getBoundingClientRect().width;
+            if (w > 0) { othersW += w; othersCount++; }
+        });
+        var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        // 一行里主名、副名 + 其他元素之间共 othersCount + 1 个列间距
+        var needed = mainW + subW + othersW + gap * (othersCount + 1);
+        // 留 4px 余量，字体取整误差不至于把胶囊挤到下一行
+        row.classList.toggle('title-single', needed + 4 <= rowW);
+    });
+}
+
+var _novelTitleResizeTimer = null;
+window.addEventListener('resize', function () {
+    clearTimeout(_novelTitleResizeTimer);
+    _novelTitleResizeTimer = setTimeout(measureMobileCardTitles, 150);
+});
+if (document.fonts && document.fonts.ready) {
+    // 内置字体是异步加载的，换字体后宽度会变，加载完再量一次
+    document.fonts.ready.then(function () { measureMobileCardTitles(); });
 }
 
 // ===== 每日推荐：换一本 =====
